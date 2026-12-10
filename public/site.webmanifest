@@ -1,0 +1,27 @@
+{
+  "name": "Samia Hassan — Aviation, AI & Data Analysis",
+  "short_name": "Samia Hassan",
+  "description": "Portfolio of Samia Hassan — Aviation Information Systems, Machine Learning, and Data Analysis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050406",
+  "theme_color": "#925b6d",
+  "icons": [
+    {
+      "src": "/favicon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

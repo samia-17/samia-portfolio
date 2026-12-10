@@ -1,0 +1,8 @@
+{
+  "name": "Samia",
+  "description": "An immersive portfolio where Aviation, Artificial Intelligence, and Data Analysis meet creativity, innovation, and intelligent problem-solving.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
