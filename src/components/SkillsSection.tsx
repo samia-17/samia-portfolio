@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   motion,
   useInView,
@@ -6,7 +6,6 @@ import {
   useScroll,
   useSpring,
   useTransform,
-  type MotionValue,
 } from 'motion/react';
 import {
   Clock,
@@ -31,6 +30,7 @@ import {
 import { usePreferences } from '../context/PreferencesContext';
 import type { SkillTabId } from '../types/portfolio';
 import { SectionHeading, ToolGridIcon } from './MotionPrimitives';
+import { useScrollUniverse } from '../lib/scrollUniverse';
 
 interface NeuralNode {
   id: string;
@@ -230,62 +230,86 @@ const NEURAL_NODES: NeuralNode[] = [
   },
 ];
 
+const AMBIENT_BLOOM_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['python', 'data-analysis'],
+  ['python', 'eda'],
+  ['python', 'feature-eng'],
+  ['python', 'preprocessing'],
+  ['python', 'modeling'],
+  ['python', 'evaluation'],
+  ['python', 'sql-notebooks'],
+  ['python', 'pandas-numpy'],
+  ['python', 'matplotlib-seaborn'],
+  ['python', 'sklearn'],
+  ['python', 'fastapi'],
+  ['data-analysis', 'eda'],
+  ['eda', 'feature-eng'],
+  ['feature-eng', 'preprocessing'],
+  ['preprocessing', 'modeling'],
+  ['modeling', 'evaluation'],
+  ['sql-notebooks', 'pandas-numpy'],
+  ['pandas-numpy', 'matplotlib-seaborn'],
+  ['matplotlib-seaborn', 'sklearn'],
+  ['sklearn', 'fastapi'],
+];
+
 function NeuralEdgeItem({
   from,
   to,
   idx,
-  totalEdges,
-  isHighlighted,
-  scrollDraw,
   inView,
+  bloomEntered,
   reduced,
 }: {
   from: NeuralNode;
   to: NeuralNode;
   idx: number;
-  totalEdges: number;
-  isHighlighted: boolean;
-  scrollDraw: MotionValue<number>;
   inView: boolean;
+  bloomEntered: boolean;
   reduced: boolean;
 }) {
-  const cx = (from.x + to.x) / 2;
+  const bothLeft = from.x < 300 && to.x < 300;
+  const bothRight = from.x > 460 && to.x > 460;
+  const cx = bothLeft
+    ? Math.max(from.x, to.x) + 56
+    : bothRight
+      ? Math.min(from.x, to.x) - 56
+      : (from.x + to.x) / 2;
   const cy = (from.y + to.y) / 2 + (from.y < 165 ? -14 : 14);
   const d = `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
-  const start = (idx / Math.max(1, totalEdges)) * 0.45;
-  const end = Math.min(1, start + 0.55);
-  const edgeLength = useTransform(scrollDraw, [start, end], [0, 1]);
 
   return (
     <g>
-      <path
-        d={d}
-        stroke="var(--border-strong)"
-        strokeOpacity="0.42"
-        strokeWidth="0.85"
-        strokeDasharray="3 5"
-      />
       <motion.path
         d={d}
-        stroke={isHighlighted ? 'var(--accent-secondary)' : 'var(--accent-main)'}
-        strokeOpacity={isHighlighted ? 0.95 : 0.52}
-        strokeWidth={isHighlighted ? 2.1 : 1.2}
-        style={reduced ? undefined : { pathLength: edgeLength }}
-        className="transition-[stroke,stroke-opacity,stroke-width] duration-200"
+        stroke="var(--accent-secondary)"
+        strokeOpacity="0.92"
+        strokeWidth="1.95"
+        strokeLinecap="round"
+        initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+        animate={
+          bloomEntered || reduced
+            ? { pathLength: 1, opacity: 1 }
+            : { pathLength: 0, opacity: 0 }
+        }
+        transition={{
+          pathLength: { duration: reduced ? 0 : 0.48, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] },
+          opacity: { duration: reduced ? 0 : 0.24, delay: idx * 0.04 },
+        }}
       />
-      {!reduced && inView && isHighlighted && (
+      {!reduced && inView && (
         <motion.circle
-          r="2.8"
-          fill="#F5EEF0"
+          r="2.9"
+          fill="var(--lavender-accent)"
           initial={{ opacity: 0 }}
           animate={{
             cx: [from.x, cx, to.x],
             cy: [from.y, cy, to.y],
-            opacity: [0, 0.95, 0],
+            opacity: [0, 0.98, 0],
           }}
           transition={{
-            duration: 1.9,
-            delay: (idx % 4) * 0.22,
+            duration: 1.7,
+            delay: (idx % 4) * 0.18,
             repeat: Infinity,
             ease: 'easeInOut',
           }}
@@ -301,31 +325,39 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
   const reduced = !!useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
   const inView = useInView(containerRef, { amount: 0.1 });
+  const bloomEntered = useInView(containerRef, { once: true, amount: 0.18 });
   const { scrollYProgress: graphScroll } = useScroll({
     target: sectionRef,
-    offset: ['start 88%', 'center 48%'],
+    offset: ['start 92%', 'end 18%'],
   });
   const scrollDraw = useSpring(graphScroll, { stiffness: 120, damping: 24, restDelta: 0.001 });
-  const coreGlowScale = useTransform(scrollDraw, [0, 1], [0.55, 1.08]);
-  const coreGlowOpacity = useTransform(scrollDraw, [0, 1], [0.25, 1]);
-  const [selectedId, setSelectedId] = useState('python');
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const coreGlowScale = useTransform(scrollDraw, [0, 0.5, 1], [0.58, 1.16, 0.94]);
+  const coreGlowOpacity = useTransform(scrollDraw, [0, 0.45, 1], [0.25, 1, 0.72]);
+  const innerRingRotate = useTransform(scrollDraw, [0, 1], [-24, 30]);
+  const outerRingRotate = useTransform(scrollDraw, [0, 1], [22, -28]);
+  const [selectedId, setSelectedId] = useState<string | null>('python');
 
-  const activeId = hoveredId ?? selectedId;
-  const activeNode = NEURAL_NODES.find((n) => n.id === activeId) ?? NEURAL_NODES[0];
-  const highlightedSet = new Set([activeNode.id, ...activeNode.connections]);
+  const selectedNode = selectedId
+    ? NEURAL_NODES.find((n) => n.id === selectedId) ?? null
+    : null;
+  const highlightedSet = selectedNode
+    ? new Set([selectedNode.id, ...selectedNode.connections])
+    : null;
 
-  const edges: Array<{ from: NeuralNode; to: NeuralNode; key: string }> = [];
-  const seen = new Set<string>();
-  for (const node of NEURAL_NODES) {
-    for (const targetId of node.connections) {
+  const toggleNode = (id: string) => {
+    setSelectedId((prev) => (prev === id ? null : id));
+  };
+
+  const visibleEdges: Array<{ from: NeuralNode; to: NeuralNode; key: string }> = [];
+  if (selectedNode) {
+    for (const targetId of selectedNode.connections) {
       const target = NEURAL_NODES.find((n) => n.id === targetId);
       if (!target) continue;
-      const key = [node.id, target.id].sort().join('--');
-      if (!seen.has(key)) {
-        seen.add(key);
-        edges.push({ from: node, to: target, key });
-      }
+      visibleEdges.push({
+        from: selectedNode,
+        to: target,
+        key: `${selectedNode.id}--${target.id}`,
+      });
     }
   }
 
@@ -339,7 +371,9 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
           {copy.neuralTitle}
         </p>
         <span className="font-mono text-[10px] font-medium text-[var(--accent-secondary)]">
-          Python · {copy.tabs[0].label}
+          {lang === 'ar'
+            ? 'اضغط على أي مهارة لعرض روابطها'
+            : 'Click any node to reveal connections'}
         </span>
       </div>
 
@@ -347,14 +381,15 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
         <svg viewBox="0 0 760 330" fill="none" className="h-[310px] w-full overflow-visible">
           <defs>
             <radialGradient id="pythonCoreGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--accent-secondary)" stopOpacity="0.34" />
+              <stop offset="0%" stopColor="var(--lavender-accent)" stopOpacity="0.34" />
+              <stop offset="55%" stopColor="var(--accent-secondary)" stopOpacity="0.22" />
               <stop offset="100%" stopColor="var(--accent-main)" stopOpacity="0" />
             </radialGradient>
           </defs>
           <motion.circle
             cx="380"
             cy="165"
-            r="96"
+            r="108"
             fill="url(#pythonCoreGlow)"
             style={
               reduced
@@ -363,24 +398,88 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
             }
           />
 
-          {edges.map(({ from, to, key }, idx) => (
+          {/* Progressive concentric neural bloom rings expanding and counter-rotating with scroll */}
+          <motion.circle
+            cx="380"
+            cy="165"
+            r="74"
+            stroke="var(--lavender-accent)"
+            strokeOpacity="0.24"
+            strokeWidth="1.05"
+            strokeDasharray="4 6"
+            initial={reduced ? { opacity: 0.7, scale: 1 } : { opacity: 0, scale: 0.45 }}
+            animate={bloomEntered || reduced ? { opacity: 0.75, scale: 1 } : { opacity: 0, scale: 0.45 }}
+            transition={{ duration: reduced ? 0 : 0.75, ease: [0.22, 1, 0.36, 1] }}
+            style={
+              reduced
+                ? { originX: '380px', originY: '165px' }
+                : { rotate: innerRingRotate, originX: '380px', originY: '165px' }
+            }
+          />
+          <motion.circle
+            cx="380"
+            cy="165"
+            r="134"
+            stroke="var(--accent-secondary)"
+            strokeOpacity="0.18"
+            strokeWidth="0.95"
+            strokeDasharray="3 8"
+            initial={reduced ? { opacity: 0.65, scale: 1 } : { opacity: 0, scale: 0.52 }}
+            animate={bloomEntered || reduced ? { opacity: 0.7, scale: 1 } : { opacity: 0, scale: 0.52 }}
+            transition={{ duration: reduced ? 0 : 0.9, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            style={
+              reduced
+                ? { originX: '380px', originY: '165px' }
+                : { rotate: outerRingRotate, originX: '380px', originY: '165px' }
+            }
+          />
+
+          {/* Ambient underlying lattice connecting nodes progressively as section blooms into view */}
+          {AMBIENT_BLOOM_PAIRS.map(([fromId, toId], idx) => {
+            const from = NEURAL_NODES.find((n) => n.id === fromId);
+            const to = NEURAL_NODES.find((n) => n.id === toId);
+            if (!from || !to) return null;
+            const midX = (from.x + to.x) * 0.5;
+            const midY = (from.y + to.y) * 0.5 + (from.y < 165 ? -10 : 10);
+            const pathD = `M ${from.x} ${from.y} Q ${midX} ${midY} ${to.x} ${to.y}`;
+            return (
+              <motion.path
+                key={`lattice-${fromId}-${toId}`}
+                d={pathD}
+                stroke="var(--border-strong)"
+                strokeOpacity="0.28"
+                strokeWidth="0.95"
+                strokeDasharray="3 5"
+                initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                animate={
+                  bloomEntered || reduced
+                    ? { pathLength: 1, opacity: 1 }
+                    : { pathLength: 0, opacity: 0 }
+                }
+                transition={{
+                  pathLength: { duration: reduced ? 0 : 0.65, delay: 0.08 + idx * 0.028, ease: [0.22, 1, 0.36, 1] },
+                  opacity: { duration: reduced ? 0 : 0.35, delay: 0.08 + idx * 0.028 },
+                }}
+              />
+            );
+          })}
+
+          {visibleEdges.map(({ from, to, key }, idx) => (
             <NeuralEdgeItem
               key={key}
               from={from}
               to={to}
               idx={idx}
-              totalEdges={edges.length}
-              isHighlighted={from.id === activeId || to.id === activeId}
-              scrollDraw={scrollDraw}
               inView={inView}
+              bloomEntered={bloomEntered}
               reduced={reduced}
             />
           ))}
 
           {NEURAL_NODES.map((node, idx) => {
             const isCore = node.group === 'core';
-            const isActive = node.id === activeId;
-            const isConnected = highlightedSet.has(node.id);
+            const isSelected = node.id === selectedId;
+            const isConnected = highlightedSet ? highlightedSet.has(node.id) : true;
             const lines = lang === 'ar' ? node.linesAr : node.linesEn;
 
             return (
@@ -389,42 +488,43 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
                 role="button"
                 tabIndex={0}
                 aria-label={lang === 'ar' ? node.labelAr : node.labelEn}
-                aria-pressed={selectedId === node.id}
-                onMouseEnter={() => setHoveredId(node.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onFocus={() => setHoveredId(node.id)}
-                onBlur={() => setHoveredId(null)}
-                onClick={() => setSelectedId(node.id)}
+                aria-pressed={isSelected}
+                onClick={() => toggleNode(node.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setSelectedId(node.id);
+                    toggleNode(node.id);
                   }
                 }}
-                initial={reduced ? undefined : { opacity: 0, scale: 0.86 }}
-                animate={{ opacity: isConnected ? 1 : 0.62, scale: isActive ? 1.03 : 1 }}
+                initial={reduced ? undefined : { opacity: 0, scale: 0.8 }}
+                animate={
+                  bloomEntered || reduced
+                    ? { opacity: isConnected ? 1 : 0.48, scale: isSelected ? 1.04 : 1 }
+                    : { opacity: 0, scale: 0.8 }
+                }
+                whileHover={reduced ? undefined : { scale: isSelected ? 1.05 : 1.03 }}
                 transition={{
-                  duration: 0.38,
-                  delay: Math.min(idx * 0.025, 0.28),
+                  duration: 0.4,
+                  delay: isCore ? 0.04 : Math.min(0.1 + idx * 0.032, 0.45),
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 style={{ transformOrigin: `${node.x}px ${node.y}px`, pointerEvents: 'all' }}
                 className="cursor-pointer outline-none"
               >
-                {!reduced && inView && isActive && (
+                {!reduced && inView && isSelected && (
                   <motion.rect
                     x={node.x - node.rx - 4}
                     y={node.y - node.ry - 4}
                     width={(node.rx + 4) * 2}
                     height={(node.ry + 4) * 2}
                     rx={isCore ? 26 : 16}
-                    stroke="var(--accent-secondary)"
-                    strokeWidth="1.2"
+                    stroke="var(--lavender-accent)"
+                    strokeWidth="1.4"
                     fill="none"
                     pointerEvents="none"
                     initial={{ opacity: 0.55 }}
-                    animate={{ opacity: [0.22, 0.65, 0.22] }}
-                    transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                    animate={{ opacity: [0.3, 0.85, 0.3] }}
+                    transition={{ duration: 2.0, repeat: Infinity, ease: 'easeInOut' }}
                   />
                 )}
                 <rect
@@ -433,24 +533,24 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
                   width={node.rx * 2}
                   height={node.ry * 2}
                   rx={isCore ? 22 : 12}
-                  fill={isCore || isActive ? 'var(--accent-strong)' : 'var(--bg-card)'}
+                  fill={isCore || isSelected ? 'var(--accent-strong)' : 'var(--bg-card)'}
                   stroke={
-                    isActive
-                      ? 'var(--accent-secondary)'
-                      : isConnected
-                        ? 'var(--border-strong)'
-                        : 'var(--border-subtle)'
+                    isSelected
+                      ? 'var(--lavender-accent)'
+                      : highlightedSet && isConnected
+                        ? 'var(--accent-secondary)'
+                        : 'var(--border-strong)'
                   }
-                  strokeWidth={isActive || isCore ? 1.7 : 1}
+                  strokeWidth={isSelected || isCore ? 1.8 : 1.1}
                 />
                 {lines.length === 1 ? (
                   <text
                     x={node.x}
                     y={node.y + 3.5}
                     textAnchor="middle"
-                    fill={isCore || isActive ? '#F5EEF0' : 'var(--text-primary)'}
+                    fill={isCore || isSelected ? '#F5EEF0' : 'var(--text-primary)'}
                     fontSize={isCore ? '13' : '10.5'}
-                    fontWeight={isCore || isActive ? '700' : '600'}
+                    fontWeight={isCore || isSelected ? '700' : '600'}
                     fontFamily="var(--font-sans)"
                   >
                     {lines[0]}
@@ -460,9 +560,9 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
                     x={node.x}
                     y={node.y - 3}
                     textAnchor="middle"
-                    fill={isCore || isActive ? '#F5EEF0' : 'var(--text-primary)'}
+                    fill={isCore || isSelected ? '#F5EEF0' : 'var(--text-primary)'}
                     fontSize="9.8"
-                    fontWeight={isActive ? '700' : '600'}
+                    fontWeight={isSelected ? '700' : '600'}
                     fontFamily="var(--font-sans)"
                   >
                     <tspan x={node.x} dy="0">
@@ -481,12 +581,12 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
 
       <div className="mt-3 flex flex-wrap gap-1.5 md:hidden">
         {NEURAL_NODES.map((node) => {
-          const isCurrent = node.id === activeId;
+          const isCurrent = node.id === selectedId;
           return (
             <button
               key={node.id}
               type="button"
-              onClick={() => setSelectedId(node.id)}
+              onClick={() => toggleNode(node.id)}
               aria-pressed={isCurrent}
               className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                 isCurrent
@@ -501,24 +601,34 @@ function PythonNeuralGraph({ sectionRef }: { sectionRef: RefObject<HTMLElement |
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)]/90 px-4 py-3">
-        <p className="font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">
-          {lang === 'ar' ? activeNode.labelAr : activeNode.labelEn}
-        </p>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono text-[10px] font-semibold text-[var(--accent-secondary)] uppercase">
-            {copy.neuralConnectedTools}
-          </span>
-          {activeNode.linkedTools.map((tool, i) => (
-            <span key={tool} className="inline-flex items-center gap-2 font-mono text-[11px] font-medium text-[var(--text-primary)]">
-              <span>{tool}</span>
-              {i < activeNode.linkedTools.length - 1 && (
-                <span aria-hidden="true" className="text-[var(--accent-main)]">
-                  ·
+        {selectedNode ? (
+          <>
+            <p className="font-display text-sm font-bold text-[var(--text-primary)] sm:text-base">
+              {lang === 'ar' ? selectedNode.labelAr : selectedNode.labelEn}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-mono text-[10px] font-semibold text-[var(--accent-secondary)] uppercase">
+                {copy.neuralConnectedTools}
+              </span>
+              {selectedNode.linkedTools.map((tool, i) => (
+                <span key={tool} className="inline-flex items-center gap-2 font-mono text-[11px] font-medium text-[var(--text-primary)]">
+                  <span>{tool}</span>
+                  {i < selectedNode.linkedTools.length - 1 && (
+                    <span aria-hidden="true" className="text-[var(--accent-main)]">
+                      ·
+                    </span>
+                  )}
                 </span>
-              )}
-            </span>
-          ))}
-        </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+            {lang === 'ar'
+              ? 'اختر أي مهارة أو أداة من الشبكة أعلاه لإظهار خطوط الارتباط والتقنيات المتصلة بها.'
+              : 'Select any skill or tool node above to reveal its connection lines and linked stack.'}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -552,21 +662,25 @@ export function SkillsSection({
   const [selectedSoftId, setSelectedSoftId] = useState<string | null>(null);
   const reduced = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: cardRef,
-    offset: ['start 94%', 'start 40%'],
+  const { rescan } = useScrollUniverse();
+  const { scrollYProgress: sectionScroll } = useScroll({
+    target: sectionRef,
+    offset: ['start 92%', 'center 42%'],
   });
-  const smoothScroll = useSpring(scrollYProgress, { stiffness: 130, damping: 24, restDelta: 0.001 });
-  const rx = useTransform(smoothScroll, [0, 1], [11, 0]);
-  const sc = useTransform(smoothScroll, [0, 1], [0.93, 1]);
-  const ty = useTransform(smoothScroll, [0, 1], [34, 0]);
+  const stageSmooth = useSpring(sectionScroll, { stiffness: 120, damping: 24, restDelta: 0.001 });
+  const stageScale = useTransform(stageSmooth, [0, 1], [0.955, 1]);
+  const stageRotateX = useTransform(stageSmooth, [0, 1], [4.5, 0]);
 
   const currentTab = activeTab ?? internalTab;
   const setTab = (next: SkillTabId) => {
     setInternalTab(next);
     onTabChange?.(next);
   };
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => rescan());
+    return () => window.cancelAnimationFrame(id);
+  }, [currentTab, rescan]);
 
   const activeTabMeta = copy.tabs.find((t) => t.id === currentTab) ?? copy.tabs[0];
   const tabSummary =
@@ -588,9 +702,44 @@ export function SkillsSection({
     <section
       ref={sectionRef}
       id="skills"
-      className="scroll-mt-20 overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--bg-section-alt)] py-10 sm:py-14"
+      className="relative scroll-mt-20 overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--bg-section-alt)] py-10 sm:py-14"
     >
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      {/* Intelligent Network Ambient Constellation Backdrop */}
+      <div
+        aria-hidden="true"
+        data-cu-parallax="-0.06"
+        className="pointer-events-none absolute inset-0 overflow-hidden opacity-75 will-change-transform"
+      >
+        <svg viewBox="0 0 1200 620" fill="none" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
+          <g stroke="var(--lavender-accent)" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="4 6">
+            <line x1="70" y1="110" x2="210" y2="190" />
+            <line x1="210" y1="190" x2="120" y2="410" />
+            <line x1="1010" y1="120" x2="1130" y2="260" />
+            <line x1="1130" y1="260" x2="990" y2="470" />
+            <line x1="210" y1="190" x2="1010" y2="120" strokeOpacity="0.11" />
+          </g>
+          {[
+            { cx: 70, cy: 110, delay: '0s' },
+            { cx: 210, cy: 190, delay: '0.8s' },
+            { cx: 120, cy: 410, delay: '1.4s' },
+            { cx: 1010, cy: 120, delay: '0.5s' },
+            { cx: 1130, cy: 260, delay: '1.2s' },
+            { cx: 990, cy: 470, delay: '1.8s' },
+          ].map((node, i) => (
+            <circle
+              key={i}
+              cx={node.cx}
+              cy={node.cy}
+              r="3.2"
+              fill={i % 2 === 0 ? 'var(--lavender-accent)' : 'var(--accent-secondary)'}
+              style={{ animationDelay: node.delay }}
+              className="cu-network-pulse"
+            />
+          ))}
+        </svg>
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           index={copy.index}
           label={copy.label}
@@ -598,7 +747,11 @@ export function SkillsSection({
           subtitle={copy.subtitle}
         />
 
-        <div className="mb-6 flex justify-start overflow-x-auto py-1 sm:justify-center">
+        <div
+          data-cu-reveal="editorial-line"
+          style={{ '--cu-delay': '60ms' } as CSSProperties}
+          className="mb-6 flex justify-start overflow-x-auto py-1 sm:justify-center"
+        >
           <div
             role="tablist"
             aria-label={copy.label}
@@ -635,15 +788,23 @@ export function SkillsSection({
 
         <div id="soft-skills" className="scroll-mt-24" />
 
-        <div ref={cardRef} style={{ perspective: '1200px' }}>
-          <motion.div
-            style={
-              reduced
-                ? undefined
-                : { rotateX: rx, scale: sc, y: ty, transformOrigin: '50% 10%' }
-            }
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-[var(--card-shadow)] will-change-transform sm:rounded-3xl sm:p-8 dark:bg-[var(--bg-card)]/92"
-          >
+        <motion.div
+          style={
+            reduced
+              ? undefined
+              : { scale: stageScale, rotateX: stageRotateX, transformPerspective: 1200 }
+          }
+          className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-[var(--card-shadow)] will-change-transform sm:rounded-3xl sm:p-8 dark:bg-[var(--bg-card)]/92"
+        >
+          {!reduced && (
+            <div
+              aria-hidden="true"
+              dir="ltr"
+              className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+            >
+              <span className="absolute inset-x-10 top-0 block h-[1.5px] bg-gradient-to-r from-transparent via-[var(--lavender-accent)]/60 via-50% to-transparent" />
+            </div>
+          )}
             <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-4 sm:pb-5">
               <div className="flex items-center justify-between gap-2.5 sm:gap-3">
                 <h3 className="font-display text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
@@ -667,7 +828,7 @@ export function SkillsSection({
             {currentTab === 'soft' && (
               <>
                 <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-                  {softItems.map((item) => {
+                  {softItems.map((item, idx) => {
                     const Icon = SOFT_SKILL_ICONS[item.id] ?? Sparkles;
                     const isSelected = selectedSoftId === item.id;
                     const isConnected = selectedSoft
@@ -676,16 +837,16 @@ export function SkillsSection({
                     const isDimmed = !!selectedSoft && !isSelected && !isConnected;
 
                     return (
-                      <motion.button
+                      <button
                         key={item.id}
                         type="button"
-                        whileHover={reduced ? undefined : { y: -2 }}
-                        whileTap={reduced ? undefined : { scale: 0.98 }}
+                        data-cu-reveal="network-node"
+                        style={{ '--cu-delay': `${Math.min(idx * 50, 260)}ms` } as CSSProperties}
                         onClick={() =>
                           setSelectedSoftId((prev) => (prev === item.id ? null : item.id))
                         }
                         aria-pressed={isSelected}
-                        className={`group flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] sm:p-5 ${
+                        className={`group flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] sm:p-5 ${
                           isSelected
                             ? 'border-[var(--accent-secondary)] bg-[var(--bg-elevated)] shadow-[0_12px_30px_-12px_var(--accent-glow)]'
                             : isConnected
@@ -708,7 +869,7 @@ export function SkillsSection({
                         <span className="mt-1.5 font-mono text-[10px] font-medium text-[var(--accent-secondary)]">
                           {softCopy.clusterNames[item.cluster]}
                         </span>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>
@@ -740,11 +901,10 @@ export function SkillsSection({
             {currentTab === 'tools' && (
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-4">
                 {TOOLS_LIST.map((tool, idx) => (
-                  <motion.div
+                  <div
                     key={tool.id}
-                    initial={reduced ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.94 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.36, delay: idx * 0.035, ease: [0.16, 1, 0.3, 1] }}
+                    data-cu-reveal="network-node"
+                    style={{ '--cu-delay': `${Math.min(idx * 45, 280)}ms` } as CSSProperties}
                     className="group relative flex flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:bg-[var(--bg-elevated)] hover:shadow-[0_10px_28px_-12px_var(--accent-glow)] sm:p-5"
                   >
                     <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-secondary)] shadow-[0_0_14px_-4px_var(--accent-glow)] transition-transform duration-200 group-hover:scale-110">
@@ -756,7 +916,7 @@ export function SkillsSection({
                     <span className="mt-1 font-mono text-[10px] font-medium text-[var(--accent-secondary)]">
                       {tool.category}
                     </span>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             )}
@@ -764,11 +924,10 @@ export function SkillsSection({
             {currentTab === 'languages' && (
               <div className="mx-auto mt-6 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
                 {languages.map((item, idx) => (
-                  <motion.div
+                  <div
                     key={item.name}
-                    initial={reduced ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.38, delay: idx * 0.07, ease: [0.16, 1, 0.3, 1] }}
+                    data-cu-reveal="network-node"
+                    style={{ '--cu-delay': `${idx * 80}ms` } as CSSProperties}
                     className="group flex flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-6 text-center transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:bg-[var(--bg-elevated)] hover:shadow-[0_10px_28px_-12px_var(--accent-glow)]"
                   >
                     <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--accent-secondary)] shadow-[0_0_14px_-4px_var(--accent-glow)] transition-transform duration-200 group-hover:scale-110">
@@ -780,7 +939,7 @@ export function SkillsSection({
                     <span className="mt-1.5 font-mono text-xs font-semibold text-[var(--accent-secondary)]">
                       {item.level}
                     </span>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             )}
@@ -788,11 +947,10 @@ export function SkillsSection({
             {currentTab === 'exploring' && (
               <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
                 {exploring.map((track, idx) => (
-                  <motion.div
+                  <div
                     key={track.title}
-                    initial={reduced ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.38, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                    data-cu-reveal="network-node"
+                    style={{ '--cu-delay': `${idx * 70}ms` } as CSSProperties}
                     className="group flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:bg-[var(--bg-elevated)]"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -809,12 +967,11 @@ export function SkillsSection({
                     <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
                       {track.description}
                     </p>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
             )}
           </motion.div>
-        </div>
       </div>
     </section>
   );

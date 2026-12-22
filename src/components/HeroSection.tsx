@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useInView, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react';
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import { ASSETS, getProfile, UI_COPY } from '../data/portfolioData';
 import { usePreferences } from '../context/PreferencesContext';
@@ -145,44 +152,6 @@ function HeroBackgroundArcs({ className = '' }: { className?: string }) {
   );
 }
 
-function WireframeAircraft({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 180 120" fill="none" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient
-          id="aircraftWingGrad"
-          x1="10"
-          y1="20"
-          x2="170"
-          y2="100"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="var(--accent-secondary)" stopOpacity="0.94" />
-          <stop offset="52%" stopColor="var(--accent-main)" stopOpacity="0.78" />
-          <stop offset="100%" stopColor="var(--accent-secondary)" stopOpacity="0.94" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M90 10 L102 38 L166 76 L166 84 L104 68 L100 94 L124 108 L124 114 L90 104 L56 114 L56 108 L80 94 L76 68 L14 84 L14 76 L78 38 Z"
-        stroke="url(#aircraftWingGrad)"
-        strokeWidth="1.45"
-        strokeLinejoin="round"
-        fill="rgba(169, 111, 130, 0.14)"
-      />
-      <path
-        d="M90 10 L90 104 M78 38 L90 48 L102 38 M38 78 L90 54 L142 78 M62 72 L90 66 L118 72 M78 94 L90 88 L102 94"
-        stroke="var(--accent-secondary)"
-        strokeOpacity="0.68"
-        strokeWidth="1"
-      />
-      <circle cx="90" cy="30" r="2.2" fill="var(--accent-secondary)" />
-      <circle cx="14" cy="79" r="2" fill="var(--accent-main)" />
-      <circle cx="166" cy="79" r="2" fill="var(--accent-main)" />
-      <circle cx="90" cy="104" r="1.8" fill="var(--accent-secondary)" />
-    </svg>
-  );
-}
-
 function TypewriterSubtitle({
   ready,
   titles,
@@ -315,13 +284,13 @@ function HeroPortraitStage({
 
   const maskStyle = {
     maskImage:
-      'radial-gradient(ellipse 72% 64% at 50% 45%, #000 58%, rgba(0,0,0,0.72) 78%, transparent 98%)',
+      'linear-gradient(to bottom, #000 0%, #000 84%, rgba(0,0,0,0.45) 94%, transparent 100%)',
     WebkitMaskImage:
-      'radial-gradient(ellipse 72% 64% at 50% 45%, #000 58%, rgba(0,0,0,0.72) 78%, transparent 98%)',
+      'linear-gradient(to bottom, #000 0%, #000 84%, rgba(0,0,0,0.45) 94%, transparent 100%)',
   };
 
   return (
-    <div className="relative mx-auto aspect-[2/3] w-full max-w-[230px] sm:max-w-[265px] lg:max-w-[295px]">
+    <div className="relative mx-auto aspect-[2/3] w-full max-w-[250px] sm:max-w-[285px] lg:max-w-[320px]">
       <picture className="relative z-10 block h-full w-full">
         <source srcSet={ASSETS.portraitWebp} type="image/webp" />
         <img
@@ -480,7 +449,6 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
   const profile = getProfile(lang);
   const copy = UI_COPY[lang].hero;
   const sectionRef = useRef<HTMLElement>(null);
-  const inView = useInView(sectionRef, { amount: 0.05 });
   const { reduced, canInteractive3D } = useInteractive3D();
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [cvSoonVisible, setCvSoonVisible] = useState(false);
@@ -496,29 +464,20 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
   const smx = useSpring(mx, { stiffness: 140, damping: 22, mass: 0.5 });
   const smy = useSpring(my, { stiffness: 140, damping: 22, mass: 0.5 });
 
-  const { scrollYProgress } = useScroll({
+  const { scrollYProgress: heroScroll } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end start'],
   });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 26,
-    restDelta: 0.001,
-  });
+  const heroScrollSmooth = useSpring(heroScroll, { stiffness: 110, damping: 26, restDelta: 0.001 });
+  const heroTextY = useTransform(heroScrollSmooth, [0, 1], [0, -28]);
+  const heroTextOpacity = useTransform(heroScrollSmooth, [0, 0.85], [1, 0.72]);
+  const heroPortraitParallaxY = useTransform(heroScrollSmooth, [0, 1], [0, -42]);
+  const heroPortraitOpacity = useTransform(heroScrollSmooth, [0, 0.9], [1, 0.78]);
+  const heroAtmoScale = useTransform(heroScrollSmooth, [0, 1], [1, 1.2]);
 
   const portraitRotateX = useTransform(smy, [-1, 1], [3, -3]);
   const portraitRotateY = useTransform(smx, [-1, 1], [-4, 4]);
   const portraitX = useTransform(smx, [-1, 1], [-8, 8]);
-  const craftShiftX = useTransform(smx, [-1, 1], [-14, 14]);
-  const craftShiftY = useTransform(smy, [-1, 1], [-10, 10]);
-
-  const portraitY = useTransform(smoothScroll, [0, 1], [0, 34]);
-  const portraitScale = useTransform(smoothScroll, [0, 1], [1, 1.04]);
-  const textY = useTransform(smoothScroll, [0, 1], [0, -26]);
-  const textOpacity = useTransform(smoothScroll, [0, 0.82, 1], [1, 0.86, 0.45]);
-  const craftScrollX = useTransform(smoothScroll, [0, 1], [0, 38]);
-  const craftScrollY = useTransform(smoothScroll, [0, 1], [0, -32]);
-  const backdropY = useTransform(smoothScroll, [0, 1], [0, -36]);
 
   return (
     <section
@@ -536,31 +495,37 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
       }}
       className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--bg-section-main)] pt-24 pb-12 sm:pt-28 sm:pb-14 lg:pt-28 lg:pb-16"
     >
-      <motion.div
+      <div
         aria-hidden="true"
-        style={reduced ? undefined : { y: backdropY }}
+        data-cu-parallax="0.14"
         className="bg-architectural-grid bg-aviation-mesh pointer-events-none absolute inset-0 opacity-75 [mask-image:radial-gradient(ellipse_80%_75%_at_50%_45%,black_36%,transparent_92%)] will-change-transform"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_56%_at_72%_46%,rgba(226,184,200,0.28)_0%,rgba(216,170,184,0.12)_48%,transparent_76%)] dark:bg-[radial-gradient(ellipse_62%_56%_at_72%_46%,rgba(216,170,184,0.2)_0%,rgba(169,111,130,0.08)_48%,transparent_76%)]"
+        data-cu-parallax="-0.16"
+        className="pointer-events-none absolute -top-20 right-[6%] h-[28rem] w-[28rem] rounded-full bg-[radial-gradient(circle,var(--lavender-glow)_0%,rgba(216,170,184,0.16)_42%,transparent_72%)] blur-3xl will-change-transform"
       />
       <motion.div
         aria-hidden="true"
-        style={reduced ? undefined : { y: backdropY }}
+        style={reduced ? undefined : { scale: heroAtmoScale }}
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_56%_at_72%_46%,rgba(226,184,200,0.28)_0%,rgba(216,170,184,0.12)_48%,transparent_76%)] will-change-transform dark:bg-[radial-gradient(ellipse_62%_56%_at_72%_46%,rgba(216,170,184,0.2)_0%,rgba(196,181,253,0.11)_46%,transparent_76%)]"
+      />
+      <div
+        aria-hidden="true"
+        data-cu-parallax="-0.1"
         className="pointer-events-none absolute inset-0 opacity-75 will-change-transform"
       >
         <HeroBackgroundArcs />
-      </motion.div>
+      </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-[var(--bg-band-alt)]/65"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent via-[var(--lavender-glow)]/10 to-[var(--bg-band-alt)]/75"
       />
 
-      <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8" style={{ perspective: '1200px' }}>
         <div className="grid items-center gap-6 md:grid-cols-[1.18fr_0.82fr] lg:grid-cols-[1.22fr_0.78fr] lg:gap-10">
           <motion.div
-            style={canInteractive3D ? { y: textY, opacity: textOpacity } : undefined}
+            style={reduced ? undefined : { y: heroTextY, opacity: heroTextOpacity }}
             className="min-w-0 text-center md:text-start will-change-transform"
           >
             <motion.div
@@ -569,7 +534,7 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
               transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
               className="flex items-center justify-center gap-2.5 md:justify-start"
             >
-              <span className="hidden h-px w-7 bg-[var(--accent-main)] md:inline-block" />
+              <span className="hidden h-px w-7 bg-gradient-to-r from-[var(--accent-main)] to-[var(--lavender-accent)] md:inline-block" />
               <p className="font-mono text-xs font-medium tracking-[0.2em] text-[var(--accent-secondary)] uppercase">
                 {lang === 'ar' ? (
                   profile.heroKicker
@@ -727,49 +692,26 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
           </motion.div>
 
           <div
-            className="relative mx-auto flex w-full max-w-[270px] items-center justify-center md:max-w-none"
+            className="relative mx-auto flex w-full max-w-[280px] items-center justify-center md:max-w-none"
             style={{ perspective: '1050px' }}
           >
             <motion.div
-              aria-hidden="true"
-              style={canInteractive3D ? { x: craftScrollX, y: craftScrollY } : undefined}
-              className="pointer-events-none absolute -top-3 end-0 z-20 w-24 sm:end-1 sm:w-28 lg:-top-2 lg:end-0 lg:w-32"
-            >
-              <motion.div
-                style={
-                  canInteractive3D
+              style={
+                reduced
+                  ? undefined
+                  : canInteractive3D
                     ? {
-                        x: craftShiftX,
-                        y: craftShiftY,
+                        x: portraitX,
+                        y: heroPortraitParallaxY,
+                        opacity: heroPortraitOpacity,
                         rotateX: portraitRotateX,
                         rotateY: portraitRotateY,
-                        transformPerspective: 900,
+                        transformPerspective: 1000,
                       }
-                    : undefined
-                }
-                animate={!reduced && inView ? { y: [0, -7, 0], rotateZ: [-8, -3, -8] } : undefined}
-                transition={
-                  !reduced && inView
-                    ? { duration: 6.2, repeat: Infinity, ease: 'easeInOut' }
-                    : undefined
-                }
-                className="opacity-85 drop-shadow-[0_0_16px_var(--accent-glow)]"
-              >
-                <WireframeAircraft className="h-auto w-full" />
-              </motion.div>
-            </motion.div>
-            <motion.div
-              style={
-                canInteractive3D
-                  ? {
-                      x: portraitX,
-                      y: portraitY,
-                      scale: portraitScale,
-                      rotateX: portraitRotateX,
-                      rotateY: portraitRotateY,
-                      transformPerspective: 1000,
-                    }
-                  : undefined
+                    : {
+                        y: heroPortraitParallaxY,
+                        opacity: heroPortraitOpacity,
+                      }
               }
               className="relative z-10 w-full will-change-transform"
             >

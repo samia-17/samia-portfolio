@@ -114,7 +114,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Cairo:wght@400;500;600;700;800&family=Cinzel:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=El+Messiri:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Cairo:wght@400;500;600;700;800&family=Cinzel:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Readex+Pro:wght@500;600;700&family=Sora:wght@500;600;700&display=swap"
     />
     <script>
       (function () {
@@ -130,11 +130,26 @@
           var lang = savedLang === 'ar' ? 'ar' : 'en';
           document.documentElement.lang = lang;
           document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+          if (window.location && /^https?:/.test(window.location.origin)) {
+            var baseUrl = window.location.origin + '/';
+            var canonical = document.createElement('link');
+            canonical.rel = 'canonical';
+            canonical.href = baseUrl;
+            document.head.appendChild(canonical);
+            var ogUrl = document.createElement('meta');
+            ogUrl.setAttribute('property', 'og:url');
+            ogUrl.content = baseUrl;
+            document.head.appendChild(ogUrl);
+            var ogImg = document.querySelector('meta[property="og:image"]');
+            if (ogImg) ogImg.setAttribute('content', window.location.origin + '/og-preview.png');
+            var twImg = document.querySelector('meta[name="twitter:image"]');
+            if (twImg) twImg.setAttribute('content', window.location.origin + '/og-preview.png');
+          }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="overflow-x-clip bg-[var(--bg-main)] font-sans text-[var(--text-primary)] antialiased selection:bg-[var(--accent-main)]/35 selection:text-[var(--text-primary)]">
+  <body class="bg-[var(--bg-main)] font-sans text-[var(--text-primary)] antialiased selection:bg-[var(--accent-main)]/35 selection:text-[var(--text-primary)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

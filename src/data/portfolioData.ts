@@ -20,6 +20,7 @@ export const ASSETS = {
   adultCensusCover: '/assets/adult_census_income_ml_1795428777065-ZvSEE2MV.jpg',
   homeCreditCover: '/assets/home_credit_risk_eda_1795428777715-C_I_7CvQ.jpg',
   aircraftCover: '/assets/project_aircraft_stability_1795411257330-Cvb6ZhSW.jpg',
+  aerotrustCover: '/assets/project_aerotrust_digital_twin_1797714803102.jpg',
   airlinesCover: '/assets/project_airlines_1795407623961-CMw2pU3c.jpg',
   dryBeanCover: '/assets/project_dry_bean_1795407623938-DLUM19RB.jpg',
   incomePredictionCover: '/assets/project_income_prediction_1795407622647-CXOL6Es1.jpg',
@@ -659,6 +660,64 @@ const PROJECTS_EN: ProjectItem[] = [
     },
   },
   {
+    id: 'aerotrust',
+    initials: 'AT',
+    category: 'Aviation AI · Digital Twin',
+    filterTrack: 'Aviation Engineering',
+    title: 'AEROTRUST – Intelligent Aircraft Digital Twin & Sensor Fault Diagnosis',
+    summary:
+      'An intelligent aviation research platform combining aircraft simulation, digital twin concepts, and machine learning-based sensor fault diagnosis. It explores aircraft behavior monitoring, sensor anomaly detection, and fault analysis through a modular research prototype.',
+    outcome:
+      'Built a modular research prototype across Artificial Intelligence, Machine Learning, Aviation Systems, and Digital Twin workflows for anomaly detection and fault analysis (not certified or flight-validated).',
+    challenge:
+      'Monitoring aircraft behavior and diagnosing faulty sensor readings in a simulated environment requires connecting flight-dynamics outputs with structured digital twin representations and anomaly detection workflows while clearly separating research simulation from flight-certified systems.',
+    action:
+      'Structured a modular Python and Streamlit research prototype integrating JSBSim aircraft simulation concepts with machine learning-based sensor fault diagnosis and interactive 3D aircraft visualization.',
+    actionSteps: [
+      'Integrated flight simulation concepts powered by JSBSim to explore dynamic aircraft behavior under varying conditions.',
+      'Modeled digital twin monitoring workflows to inspect simulated aircraft states and sensor readings interactively.',
+      'Explored machine learning-based anomaly detection and sensor fault diagnosis routines to flag irregular signals for analysis.',
+      'Presented simulation outputs and diagnostic views inside a modular Streamlit interface with 3D aircraft visualization.',
+    ],
+    result:
+      'Published an open-source research prototype on GitHub exploring how aircraft simulation, digital twin concepts, and machine learning can support sensor anomaly detection and fault analysis (for research and educational exploration; not certified or flight-validated).',
+    coverImage: ASSETS.aerotrustCover,
+    coverAlt:
+      'Obsidian and dusty-rose 3D digital twin wireframe visualization of a research aircraft with sensor telemetry arcs for AEROTRUST',
+    tags: [
+      'Python',
+      'Streamlit',
+      'JSBSim',
+      'Machine Learning',
+      'Sensor Fault Diagnosis',
+      '3D Aircraft Visualization',
+    ],
+    showTechIcons: true,
+    status: 'Research Prototype',
+    extras: {
+      workflow:
+        'Artificial Intelligence · Machine Learning · Aviation Systems · Digital Twin — modular research prototype combining JSBSim simulation, sensor anomaly detection, fault analysis, and 3D aircraft visualization in Streamlit.',
+      componentsHeading: 'Prototype Modules',
+      components: [
+        {
+          title: 'Aircraft Simulation & Digital Twin',
+          points: [
+            'Combines JSBSim-based aircraft simulation with digital twin monitoring concepts.',
+            'Supports structured inspection of simulated aircraft behavior and sensor signals.',
+          ],
+        },
+        {
+          title: 'Sensor Fault Diagnosis & Visualization',
+          points: [
+            'Applies machine learning concepts to explore sensor anomaly detection and fault analysis.',
+            'Presents diagnostic views and 3D aircraft visualization in a modular Streamlit research interface.',
+          ],
+        },
+      ],
+      githubUrl: 'https://github.com/samia-17/AEROTRUST',
+    },
+  },
+  {
     id: 'income-prediction',
     initials: 'IP',
     category: 'Data Analysis & ML',
@@ -703,6 +762,7 @@ const PROJECTS_EN: ProjectItem[] = [
           ],
         },
       ],
+      githubUrl: 'https://github.com/samia-17/ml-api-income',
     },
   },
   {
@@ -729,7 +789,10 @@ const PROJECTS_EN: ProjectItem[] = [
     coverImage: ASSETS.dryBeanCover,
     coverAlt: 'Illustrative cover artwork representing botanical feature classification contours',
     tags: ['EDA', 'Pandas', 'Machine Learning'],
-    extras: { dataset: 'Dry Bean dataset' },
+    extras: {
+      dataset: 'Dry Bean dataset',
+      githubUrl: 'https://github.com/samia-17/ml-api-bean',
+    },
   },
   {
     id: 'retail-churn',
@@ -755,7 +818,9 @@ const PROJECTS_EN: ProjectItem[] = [
     coverImage: ASSETS.retailChurnCover,
     coverAlt: 'Illustrative cover artwork representing diverging customer retention trajectories',
     tags: ['Python', 'Machine Learning', 'Churn'],
-    extras: {},
+    extras: {
+      githubUrl: 'https://github.com/samia-17/ml-api-churn',
+    },
   },
   {
     id: 'online-retail-ii',
@@ -807,7 +872,10 @@ const PROJECTS_EN: ProjectItem[] = [
     coverImage: ASSETS.airlinesCover,
     coverAlt: 'Illustrative cover artwork representing aircraft flight paths and aviation data',
     tags: ['Python', 'Data Analysis', 'Aviation'],
-    extras: { dataset: 'Airlines dataset' },
+    extras: {
+      dataset: 'Airlines dataset',
+      githubUrl: 'https://github.com/samia-17/airline-satisfaction-api',
+    },
   },
   {
     id: 'adult-census-income-prediction',
@@ -946,29 +1014,52 @@ const PROJECTS_EN: ProjectItem[] = [
   {
     id: 'smartdoc-ai',
     initials: 'SD',
-    category: 'AI Document Assistant',
+    category: 'AI Systems & FastAPI',
     filterTrack: 'AI Systems',
     title: 'SmartDoc AI',
     summary:
-      'An AI-powered assistant designed to help users navigate and query documents more easily.',
+      'An AI-powered document management and analysis API built with FastAPI. It supports document creation, text uploads, AI-powered document analysis using Google Gemini, and a read-only AI agent that can search, retrieve, and list documents.',
     outcome:
-      'Developing an interactive document-querying assistant architecture with active project files on Google Drive.',
+      'Built a structured FastAPI backend integrating SQLite/Alembic persistence, Pydantic validation, Google Gemini analysis, and a read-only document retrieval agent.',
     challenge:
-      'Locating specific clauses, synthesizing answers, and cross-checking facts across lengthy unstructured documents manually is time-consuming and prone to oversight.',
+      'Managing unstructured text documents alongside reliable AI analysis requires strict schema validation, versioned storage migrations, structured categorization, and safe read-only tool access for agent queries.',
     action:
-      'Translating AI Agent and Python backend workflow concepts from the 120-hour ITI training into an AI-assisted document querying architecture while separating completed design foundations from ongoing engineering.',
+      'Engineered a modular Python and FastAPI backend connecting SQLAlchemy and Alembic migrations with Google Gemini API workflows and controlled error handling.',
     actionSteps: [
-      'Completed: Defined problem scope, user document-querying flow, system architecture outline, and prototype documentation (available in Google Drive).',
-      'In Progress: Implementing automated document parsing, structured retrieval pipelines, and end-to-end LLM question-answering execution.',
-      'Planned: Connecting the interactive user interface and running end-to-end validation across multi-page documents.',
+      'Document management and text file uploads backed by a SQLite database with SQLAlchemy ORM and Alembic migrations.',
+      'AI document analysis using Google Gemini producing structured summaries, key points, and categorization (Technical, Business, and General).',
+      'Read-only AI agent equipped with document search, retrieval, and listing tools alongside Pydantic input validation and controlled error handling.',
+      'Verified API endpoints and request/response schemas through Swagger UI and Postman.',
     ],
     result:
-      'Established the core SmartDoc AI architecture and prototype documentation on Google Drive; full automated document ingestion and live interactive QA remain actively in development (marked In Development).',
+      'Delivered a clean, documented FastAPI service on GitHub combining persistent SQLite document storage, Gemini-powered structured analysis, and a read-only search and retrieval AI agent.',
     coverImage: ASSETS.smartdocCover,
     coverAlt: 'Illustrative cover artwork representing connected document layers for SmartDoc AI',
-    tags: ['AI', 'Document Assistant'],
-    status: 'In Development',
+    tags: ['Python', 'FastAPI', 'SQLite', 'SQLAlchemy', 'Alembic', 'Google Gemini API', 'Pydantic'],
+    showTechIcons: true,
     extras: {
+      workflow:
+        'FastAPI REST endpoints with Pydantic validation, SQLite/SQLAlchemy storage, Alembic migrations, Google Gemini document analysis, and a read-only search/retrieval AI agent tested via Swagger UI and Postman.',
+      componentsHeading: 'Key Features',
+      components: [
+        {
+          title: 'Document Management & Storage',
+          points: [
+            'Document creation and text file uploads.',
+            'SQLite database managed through SQLAlchemy and Alembic migrations.',
+            'Input validation with Pydantic and controlled error handling.',
+          ],
+        },
+        {
+          title: 'Google Gemini Analysis & AI Agent',
+          points: [
+            'AI document analysis generating structured summaries and key points.',
+            'Document categorization into Technical, Business, and General.',
+            'Read-only AI agent with document search, retrieval, and listing tools, tested via Swagger UI and Postman.',
+          ],
+        },
+      ],
+      githubUrl: 'https://github.com/samia-17/SmartDoc-AI',
       driveUrl: 'https://drive.google.com/drive/folders/1Tx-x-KuvSCYvcxIJRcAOLoj0L0cCFsF3',
     },
   },
@@ -1035,6 +1126,51 @@ export function getProjects(lang: Language): ProjectItem[] {
               {
                 title: 'انحراف الدفة مقابل كتلة الوقود',
                 description: 'تقييم زاوية الانحراف اللازمة للحفاظ على التوازن عند زاوية هجوم 5°.',
+              },
+            ],
+          },
+        };
+      case 'aerotrust':
+        return {
+          ...item,
+          category: 'أنظمة الطيران · التوأم الرقمي',
+          status: 'نموذج بحثي',
+          title: 'AEROTRUST – التوأم الرقمي الذكي للطائرات وتشخيص أعطال المستشعرات',
+          summary:
+            'منصة بحثية ذكية في مجال الطيران تجمع بين محاكاة الطائرات ومفاهيم التوأم الرقمي وتشخيص أعطال المستشعرات باستخدام تعلم الآلة. تستكشف مراقبة سلوك الطائرة واكتشاف شذوذ المستشعرات وتحليل الأعطال عبر نموذج بحثي معياري.',
+          outcome:
+            'تطوير نموذج بحثي معياري يجمع بين الذكاء الاصطناعي وتعلم الآلة وأنظمة الطيران والتوأم الرقمي لاكتشاف الشذوذ وتحليل الأعطال (غير معتمد أو متحقق منه طيرانيًا).',
+          challenge:
+            'يتطلب تتبع سلوك الطائرة وتشخيص القراءات غير الطبيعية للمستشعرات داخل بيئة محاكاة ربط مخرجات ديناميكا الطيران بمفاهيم التوأم الرقمي ومسارات اكتشاف الشذوذ، مع الفصل الواضح بين النموذج البحثي والأنظمة المعتمدة للطيران.',
+          action:
+            'بناء نموذج بحثي معياري بلغة Python وإطار Streamlit يدمج مفاهيم محاكاة الطيران عبر JSBSim مع تشخيص أعطال المستشعرات بتعلم الآلة والتصور ثلاثي الأبعاد للطائرة.',
+          actionSteps: [
+            'توظيف محاكاة الطيران المعتمدة على JSBSim لاستكشاف سلوك الطائرة الديناميكي عبر ظروف تشغيل متنوعة.',
+            'بناء مسارات مراقبة مستوحاة من التوأم الرقمي لفحص حالات الطائرة وقراءات المستشعرات المحاكاة.',
+            'استكشاف أساليب تعلم الآلة لاكتشاف الشذوذ وتشخيص أعطال المستشعرات لرصد الإشارات غير المنتظمة وتحليلها.',
+            'عرض مخرجات المحاكاة ونتائج التشخيص داخل واجهة Streamlit معيارية مزودة بتصور ثلاثي الأبعاد للطائرة.',
+          ],
+          result:
+            'نشر نموذج بحثي مفتوح المصدر على GitHub يستعرض تكامل محاكاة الطائرات والتوأم الرقمي وتعلم الآلة في تحليل أعطال المستشعرات (لأغراض البحث والتعلم؛ غير معتمد أو متحقق منه طيرانيًا).',
+          extras: {
+            ...item.extras,
+            workflow:
+              'الذكاء الاصطناعي · تعلم الآلة · أنظمة الطيران · التوأم الرقمي — نموذج بحثي معياري يدمج محاكاة JSBSim واكتشاف شذوذ المستشعرات وتحليل الأعطال والتصور ثلاثي الأبعاد في Streamlit.',
+            componentsHeading: 'وحدات النموذج البحثي',
+            components: [
+              {
+                title: 'محاكاة الطائرة والتوأم الرقمي',
+                points: [
+                  'يدمج محاكاة الطائرة عبر JSBSim مع مفاهيم المراقبة بالتوأم الرقمي.',
+                  'يتيح فحصًا منظمًا لسلوك الطائرة وإشارات المستشعرات المحاكاة.',
+                ],
+              },
+              {
+                title: 'تشخيص أعطال المستشعرات والتصور البصري',
+                points: [
+                  'يستكشف تطبيقات تعلم الآلة في اكتشاف الشذوذ وتحليل أعطال المستشعرات.',
+                  'يعرض نتائج التشخيص والتصور ثلاثي الأبعاد للطائرة داخل واجهة Streamlit معيارية.',
+                ],
               },
             ],
           },
@@ -1264,22 +1400,48 @@ export function getProjects(lang: Language): ProjectItem[] {
       case 'smartdoc-ai':
         return {
           ...item,
-          category: 'مساعد مستندات بالذكاء الاصطناعي',
+          category: 'أنظمة الذكاء الاصطناعي و FastAPI',
           title: 'SmartDoc AI',
-          summary: 'مساعد ذكي مدعوم بالذكاء الاصطناعي صُمم لتسهيل التعامل مع المستندات والاستعلام داخلها.',
-          outcome: 'تطوير معمارية مساعد تفاعلي للمستندات مع توثيق ومواد المشروع عبر Google Drive.',
+          summary:
+            'واجهة برمجة تطبيقات (API) لإدارة المستندات وتحليلها بالذكاء الاصطناعي مبنية باستخدام FastAPI، وتدعم إنشاء المستندات ورفع الملفات النصية، وتحليل المستندات عبر Google Gemini، ووكيل ذكاء اصطناعي للقراءة فقط للبحث عن المستندات واسترجاعها وعرضها.',
+          outcome:
+            'تطوير خدمة خلفية منظمة بـ FastAPI تجمع بين SQLite وترحيلات Alembic والتحقق بـ Pydantic وتحليل Google Gemini ووكيل ذكاء اصطناعي للقراءة فقط.',
           challenge:
-            'البحث اليدوي داخل المستندات الطويلة لاستخراج المعلومات والتحقق منها بطيء وعرضة لتفويت التفاصيل المهمة.',
+            'تتطلب إدارة المستندات النصية وتحليلها بالذكاء الاصطناعي تحققًا صارمًا من المدخلات، وإدارة منظمة لتحديثات قاعدة البيانات، وتصنيفًا واضحًا، مع إتاحة أدوات بحث واسترجاع آمنة للقراءة فقط لوكيل الذكاء الاصطناعي.',
           action:
-            'تطبيق مفاهيم Python وFastAPI ووكلاء الذكاء الاصطناعي من تدريب ITI (120 ساعة) لتصميم مساعد مستندات مع التمييز الدقيق بين ما تم تنفيذه وما يزال قيد التطوير.',
+            'بناء واجهة برمجة تطبيقات بلغة Python وFastAPI تربط قاعدة بيانات SQLite عبر SQLAlchemy وAlembic مع قدرات Google Gemini API ومعالجة مضبوطة للأخطاء.',
           actionSteps: [
-            'مكتمل: تحديد نطاق المشكلة، وتصميم مسار الاستعلام داخل المستندات، وتوثيق المعمارية والنموذج الأولي على Google Drive.',
-            'قيد التنفيذ حاليًا: بناء تحليل المستندات التلقائي، ومسار الاسترجاع المنظم، وتشغيل الإجابة التفاعلية الكاملة عبر النماذج اللغوية.',
-            'مخطط لاحقًا: ربط الواجهة التفاعلية الكاملة والاختبار الشامل على مستندات متعددة الصفحات.',
+            'إدارة المستندات ورفع الملفات النصية مع قاعدة بيانات SQLite وترحيلات Alembic عبر SQLAlchemy.',
+            'تحليل المستندات بالذكاء الاصطناعي عبر Google Gemini لاستخراج ملخصات منظمة ونقاط رئيسية وتصنيفها إلى: Technical و Business و General.',
+            'وكيل ذكاء اصطناعي للقراءة فقط مزوّد بأدوات البحث عن المستندات واسترجاعها وعرضها مع التحقق من المدخلات بـ Pydantic ومعالجة مضبوطة للأخطاء.',
+            'اختبار نقاط النهاية (API Endpoints) عبر Swagger UI و Postman.',
           ],
           result:
-            'تأسيس المعمارية الأساسية وتوثيق النموذج الأولي لمشروع SmartDoc AI على Google Drive، بينما يستمر تطوير التنفيذ الآلي الكامل للاسترجاع والواجهة التفاعلية (الحالة: قيد التطوير).',
-          status: 'قيد التطوير',
+            'تقديم خدمة FastAPI موثقة على GitHub تجمع بين التخزين الدائم للمستندات في SQLite والتحليل المنظم عبر Google Gemini ووكيل ذكاء اصطناعي للقراءة فقط.',
+          extras: {
+            ...item.extras,
+            workflow:
+              'نقاط نهاية FastAPI مع التحقق عبر Pydantic وتخزين SQLite/SQLAlchemy وترحيلات Alembic وتحليل المستندات بـ Google Gemini ووكيل قراءة فقط مختبر عبر Swagger UI و Postman.',
+            componentsHeading: 'أبرز المميزات',
+            components: [
+              {
+                title: 'إدارة المستندات وقاعدة البيانات',
+                points: [
+                  'إنشاء المستندات ورفع الملفات النصية.',
+                  'قاعدة بيانات SQLite مع SQLAlchemy وترحيلات Alembic.',
+                  'التحقق من المدخلات عبر Pydantic ومعالجة مضبوطة للأخطاء.',
+                ],
+              },
+              {
+                title: 'التحليل عبر Google Gemini ووكيل الذكاء الاصطناعي',
+                points: [
+                  'تحليل المستندات لاستخراج ملخصات منظمة ونقاط رئيسية.',
+                  'تصنيف المستندات إلى: Technical و Business و General.',
+                  'وكيل ذكاء اصطناعي للقراءة فقط بأدوات البحث والاسترجاع، مع اختبار API عبر Swagger UI و Postman.',
+                ],
+              },
+            ],
+          },
         };
       default:
         return item;
@@ -1797,6 +1959,7 @@ export const UI_COPY = {
       viewOnGithub: 'View on GitHub',
       viewOnDrive: 'View on Drive',
       liveDemo: 'Live Demo',
+      openInteractiveView: 'Open Dashboard',
       closeModal: 'Close project details',
       aircraftModelsPrefix: 'Aircraft Models:',
       visualizationsHeading: 'Modeled Visualizations (Python / Matplotlib)',
@@ -2104,6 +2267,7 @@ export const UI_COPY = {
       viewOnGithub: 'عرض على GitHub',
       viewOnDrive: 'عرض على Drive',
       liveDemo: 'معاينة مباشرة',
+      openInteractiveView: 'فتح لوحة التحكم',
       closeModal: 'إغلاق تفاصيل المشروع',
       aircraftModelsPrefix: 'نماذج الطائرات:',
       visualizationsHeading: 'الرسوم البيانية النمذجية (Python / Matplotlib)',

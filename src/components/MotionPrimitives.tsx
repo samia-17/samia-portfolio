@@ -9,6 +9,7 @@ import {
   useScroll,
   useSpring,
   useTransform,
+  useVelocity,
 } from 'motion/react';
 import {
   ArrowUp,
@@ -346,6 +347,74 @@ export function ScrambleText({
   );
 }
 
+export function ScrollKineticCard({
+  children,
+  className = '',
+  variant = 'precision-flow',
+  delayMs = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  variant?:
+    | 'editorial-card'
+    | 'network-node'
+    | 'showcase-stage'
+    | 'project-card'
+    | 'project-card-left'
+    | 'project-card-right'
+    | 'precision-flow'
+    | 'precision-left'
+    | 'precision-right'
+    | 'milestone-reveal'
+    | 'finale-card'
+    | 'finale-form';
+  delayMs?: number;
+  tiltX?: number;
+  tiltY?: number;
+  slideX?: number;
+  riseY?: number;
+  sheen?: boolean;
+}) {
+  return (
+    <div
+      data-cu-reveal={variant}
+      style={delayMs > 0 ? ({ '--cu-delay': `${delayMs}ms` } as React.CSSProperties) : undefined}
+      className={`relative ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function ParallaxMediaFrame({
+  children,
+  className = '',
+  roundedClass = 'rounded-xl',
+  parallaxSpeed = 0.045,
+}: {
+  children: ReactNode;
+  className?: string;
+  roundedClass?: string;
+  parallaxSpeed?: number;
+}) {
+  return (
+    <div className={`relative overflow-hidden ${roundedClass} ${className}`}>
+      <div
+        data-cu-reveal="clip-curtain"
+        data-cu-once="true"
+        className="absolute inset-0 overflow-hidden"
+      >
+        <div
+          data-cu-parallax={String(parallaxSpeed)}
+          className="absolute inset-x-0 -top-[4%] h-[108%] w-full will-change-transform"
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SectionHeading({
   index,
   label,
@@ -358,228 +427,154 @@ export function SectionHeading({
   subtitle?: string;
 }) {
   const { isRtl } = usePreferences();
-  const reduced = useReducedMotion();
 
   return (
     <div className="mb-7 max-w-3xl sm:mb-8">
-      <motion.p
-        initial={reduced ? { opacity: 1 } : { opacity: 0, x: isRtl ? 14 : -14 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+      <p
+        data-cu-reveal="editorial-line"
         className="font-mono text-xs font-medium tracking-[0.16em] text-[var(--accent-secondary)] uppercase"
       >
         {index}. {label}
-      </motion.p>
-      <div className="relative inline-block overflow-hidden">
-        <motion.h2
-          initial={
-            reduced
-              ? { opacity: 1 }
-              : { opacity: 0, y: 18, clipPath: 'inset(0% 0% 100% 0%)' }
-          }
-          whileInView={{ opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.58, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+      </p>
+      <div className="relative inline-block">
+        <h2
+          data-cu-reveal="editorial-mask"
+          style={{ '--cu-delay': '60ms' } as React.CSSProperties}
           className="mt-1.5 font-display text-2xl font-bold tracking-tight text-balance text-[var(--text-primary)] sm:text-3xl lg:text-[2.15rem]"
         >
           {title}
-        </motion.h2>
-        <motion.span
-          aria-hidden="true"
-          initial={reduced ? { scaleX: 1 } : { scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
-          viewport={{ once: true, amount: 0.1 }}
-          transition={{ duration: 0.62, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-          className={`mt-2 block h-[2px] w-16 rounded-full bg-gradient-to-r from-[var(--accent-secondary)] via-[var(--accent-main)] to-transparent ${
-            isRtl ? 'origin-right' : 'origin-left'
-          }`}
-        />
+        </h2>
+        <div className="relative mt-2.5 h-[2px] w-28 overflow-visible">
+          <span
+            aria-hidden="true"
+            data-cu-reveal="line-draw"
+            style={{ '--cu-delay': '130ms' } as React.CSSProperties}
+            className={`block h-full w-full rounded-full bg-gradient-to-r from-[var(--accent-secondary)] via-[var(--lavender-accent)] to-transparent shadow-[0_0_12px_var(--accent-glow)] ${
+              isRtl ? 'origin-right' : 'origin-left'
+            }`}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 -end-0.5 h-1.5 w-1.5 -translate-y-1/2 rotate-45 bg-[#FFF2F7] shadow-[0_0_10px_2px_var(--lavender-accent)]"
+          />
+        </div>
       </div>
       {subtitle && (
-        <motion.p
-          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.48, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+        <p
+          data-cu-reveal="editorial-line"
+          style={{ '--cu-delay': '150ms' } as React.CSSProperties}
           className="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)] sm:text-base"
         >
           {subtitle}
-        </motion.p>
+        </p>
       )}
     </div>
   );
 }
+
+const DIVIDER_STREAMS = {
+  en: {
+    'flight-arc': [
+      'AERODYNAMIC STABILITY',
+      'FLIGHT ENVELOPE TELEMETRY',
+      'PYTHON & SCIKIT-LEARN',
+      'LONGITUDINAL TRIM',
+    ],
+    'node-telemetry': [
+      'EXPLORATORY DATA ANALYSIS',
+      'FEATURE ENGINEERING',
+      'PREDICTIVE MODELING',
+      'SUPERVISED PIPELINES',
+    ],
+    'contour-wave': [
+      'MODEL CALIBRATION',
+      'STATISTICAL DIAGNOSTICS',
+      'CLEAN DATA ARCHITECTURE',
+      'APPLIED MACHINE LEARNING',
+    ],
+    'radar-horizon': [
+      'AVIATION INTELLIGENCE',
+      'DECISION PRECISION',
+      'TELEMETRY ANALYTICS',
+      'AIRWORTHINESS DATA',
+    ],
+    'approach-vector': [
+      'FINAL APPROACH VECTOR',
+      'PRODUCTION READINESS',
+      'RUNWAY ALIGNMENT',
+      'COLLABORATION READY',
+    ],
+  },
+  ar: {
+    'flight-arc': ['اتزان الطيران', 'قياسات الأداء الجوي', 'تحليل البيانات', 'النمذجة الهندسية'],
+    'node-telemetry': ['التحليل الاستكشافي', 'هندسة الخصائص', 'النماذج التنبؤية', 'تعلم الآلة'],
+    'contour-wave': ['معايرة النماذج', 'الإحصاء التطبيقي', 'تنظيف البيانات', 'الذكاء الاصطناعي'],
+    'radar-horizon': ['ذكاء الطيران', 'دقة القرار', 'تحليلات القياس', 'بيانات الطائرات'],
+    'approach-vector': ['مسار الاقتراب النهائي', 'جاهزية التنفيذ', 'دقة التحليل', 'تواصل مباشر'],
+  },
+} as const;
 
 export function SectionDivider({
   variant = 'flight-arc',
 }: {
   variant?: 'flight-arc' | 'node-telemetry' | 'contour-wave' | 'radar-horizon' | 'approach-vector';
 }) {
+  const { lang, isRtl } = usePreferences();
   const reduced = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { amount: 0.1 });
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start 95%', 'end 10%'],
+    offset: ['start end', 'end start'],
   });
-  const smooth = useSpring(scrollYProgress, { stiffness: 130, damping: 24, restDelta: 0.001 });
-  const portalScale = useTransform(smooth, [0, 0.5, 1], [0.76, 1.06, 0.9]);
-  const portalTilt = useTransform(smooth, [0, 0.5, 1], [68, 56, 66]);
-  const portalSpin = useTransform(smooth, [0, 1], [-18, 22]);
-  const bridgeMorph = useTransform(smooth, [0.1, 0.85], [0, 1]);
-  const tunnelShift = useTransform(smooth, [0, 1], ['-12%', '12%']);
+  const smooth = useSpring(scrollYProgress, { stiffness: 120, damping: 24, restDelta: 0.001 });
+  const dirSign = isRtl ? -1 : 1;
+  const trackX = useTransform(smooth, [0, 1], [-88 * dirSign, 88 * dirSign]);
+  const flareX = useTransform(smooth, [0, 1], ['-18%', '118%']);
+  const diamondRotate = useTransform(smooth, [0, 1], [45, 225]);
+  const waveShiftX = useTransform(smooth, [0, 1], [-48 * dirSign, 48 * dirSign]);
 
-  if (variant === 'node-telemetry') {
-    return (
-      <div
-        ref={ref}
-        aria-hidden="true"
-        style={{ perspective: '760px' }}
-        className="pointer-events-none relative mx-auto flex h-12 w-full max-w-6xl items-center justify-center overflow-hidden px-4 sm:h-14"
-      >
-        <motion.div
-          style={
-            reduced
-              ? undefined
-              : {
-                  scale: portalScale,
-                  rotateX: portalTilt,
-                  transformStyle: 'preserve-3d',
-                }
-          }
-          className="relative flex h-full w-full items-center justify-center will-change-transform"
-        >
-          <svg viewBox="0 0 960 56" fill="none" className="h-full w-full" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="tunnel-rail-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="var(--accent-secondary)" stopOpacity="0" />
-                <stop offset="32%" stopColor="var(--accent-main)" stopOpacity="0.65" />
-                <stop offset="50%" stopColor="var(--accent-secondary)" stopOpacity="0.95" />
-                <stop offset="68%" stopColor="var(--accent-main)" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="var(--accent-secondary)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M 40 8 L 480 28 L 920 8" stroke="url(#tunnel-rail-grad)" strokeWidth="1" strokeDasharray="4 6" />
-            <path d="M 40 48 L 480 28 L 920 48" stroke="url(#tunnel-rail-grad)" strokeWidth="1" strokeDasharray="4 6" />
-            <motion.path
-              d="M 120 28 C 260 12, 370 44, 480 28 C 590 12, 700 44, 840 28"
-              stroke="var(--accent-secondary)"
-              strokeOpacity="0.72"
-              strokeWidth="1.4"
-              style={reduced ? undefined : { pathLength: bridgeMorph }}
-            />
-          </svg>
-        </motion.div>
-
-        <motion.div
-          style={reduced ? undefined : { x: tunnelShift }}
-          className="pointer-events-none absolute flex items-center gap-8 sm:gap-14"
-        >
-          <span className="h-2 w-2 rounded-full border border-[var(--accent-secondary)] bg-[var(--bg-main)] shadow-[0_0_10px_var(--accent-glow)]" />
-          <span className="h-3.5 w-3.5 rotate-45 border border-[#700D3B] bg-gradient-to-br from-[#FF85B8] via-[#D63384] to-[#A51F59] shadow-[0_2px_10px_rgba(165,31,89,0.45)] dark:border-[var(--accent-secondary)] dark:bg-none dark:bg-[var(--bg-card)] dark:shadow-[0_0_16px_var(--accent-secondary)]" />
-          <span className="h-2 w-2 rounded-full border border-[var(--accent-secondary)] bg-[var(--bg-main)] shadow-[0_0_10px_var(--accent-glow)]" />
-        </motion.div>
-      </div>
-    );
-  }
+  const labels = DIVIDER_STREAMS[lang === 'ar' ? 'ar' : 'en'][variant];
 
   if (variant === 'contour-wave') {
     return (
       <div
         ref={ref}
         aria-hidden="true"
-        className="pointer-events-none relative mx-auto flex h-10 w-full max-w-6xl items-center justify-center overflow-hidden px-4 sm:h-12"
+        className="pointer-events-none relative mx-auto flex h-14 w-full max-w-6xl items-center justify-center overflow-hidden px-4 sm:h-16"
       >
-        <svg viewBox="0 0 960 44" fill="none" className="h-full w-full opacity-95" preserveAspectRatio="none">
-          <motion.path
-            d="M0 24 C180 6, 320 38, 480 22 C640 6, 780 38, 960 20"
-            stroke="var(--accent-secondary)"
-            strokeOpacity="0.72"
-            strokeWidth="1.5"
-            strokeDasharray="5 5"
-            style={reduced ? undefined : { pathLength: bridgeMorph }}
-          />
-          <motion.path
-            d="M0 20 C200 36, 360 8, 480 22 C600 36, 760 8, 960 24"
-            stroke="var(--accent-main)"
-            strokeOpacity="0.5"
-            strokeWidth="1.15"
-            style={reduced ? undefined : { pathLength: bridgeMorph }}
-          />
-        </svg>
-        {!reduced && inView && (
-          <motion.span
-            animate={{ x: [-140, 140], opacity: [0, 0.9, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute h-1.5 w-16 rounded-full bg-gradient-to-r from-transparent via-[var(--accent-secondary)] to-transparent shadow-[0_0_12px_var(--accent-secondary)]"
-          />
-        )}
-      </div>
-    );
-  }
-
-  if (variant === 'radar-horizon') {
-    return (
-      <div
-        ref={ref}
-        aria-hidden="true"
-        style={{ perspective: '760px' }}
-        className="pointer-events-none relative mx-auto flex h-12 w-full max-w-6xl items-center justify-center overflow-hidden px-4"
-      >
-        <motion.div
-          style={reduced ? undefined : { scaleX: bridgeMorph }}
-          className="h-px w-full origin-center bg-gradient-to-r from-transparent via-[var(--accent-secondary)]/65 to-transparent"
+        <div
+          data-cu-parallax="-0.06"
+          className="absolute inset-x-16 h-6 rounded-full bg-[radial-gradient(ellipse_at_center,var(--lavender-glow)_0%,transparent_72%)] opacity-60 blur-lg will-change-transform"
         />
-        <motion.div
-          style={
-            reduced
-              ? undefined
-              : {
-                  scale: portalScale,
-                  rotateZ: portalSpin,
-                  rotateX: portalTilt,
-                  transformStyle: 'preserve-3d',
-                }
-          }
-          className="absolute flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-[var(--accent-secondary)]/70 shadow-[0_0_20px_var(--accent-glow)] will-change-transform"
+        <motion.svg
+          viewBox="0 0 960 44"
+          fill="none"
+          style={reduced ? undefined : { x: waveShiftX }}
+          className="relative h-full w-[112%] max-w-none opacity-80 will-change-transform"
+          preserveAspectRatio="none"
         >
-          <span className="h-2.5 w-2.5 rotate-45 border border-[#700D3B] bg-gradient-to-br from-[#FF85B8] via-[#D63384] to-[#A51F59] shadow-[0_2px_8px_rgba(165,31,89,0.45)] dark:border-[var(--accent-secondary)] dark:bg-none dark:bg-[var(--bg-main)] dark:shadow-[0_0_12px_var(--accent-secondary)]" />
-        </motion.div>
-      </div>
-    );
-  }
-
-  if (variant === 'approach-vector') {
-    return (
-      <div
-        ref={ref}
-        aria-hidden="true"
-        className="pointer-events-none relative mx-auto flex h-11 w-full max-w-6xl items-center justify-center overflow-hidden px-4"
-      >
-        <svg viewBox="0 0 960 40" fill="none" className="h-full w-full" preserveAspectRatio="none">
-          <motion.path
-            d="M 110 8 L 480 20 L 850 8"
-            stroke="var(--accent-main)"
-            strokeOpacity="0.6"
-            strokeWidth="1.2"
-            style={reduced ? undefined : { pathLength: bridgeMorph }}
-          />
-          <motion.path
-            d="M 110 32 L 480 20 L 850 32"
+          <path
+            d="M0 24 C180 8, 320 38, 480 22 C640 8, 780 38, 960 18"
             stroke="var(--accent-secondary)"
-            strokeOpacity="0.78"
-            strokeWidth="1.35"
-            strokeDasharray="6 5"
-            style={reduced ? undefined : { pathLength: bridgeMorph }}
+            strokeOpacity="0.48"
+            strokeWidth="1.2"
+            strokeDasharray="5 5"
           />
-        </svg>
-        <motion.span
-          style={reduced ? undefined : { scale: portalScale }}
-          className="absolute flex h-6 w-6 items-center justify-center rounded-full border border-[var(--accent-secondary)]/65 bg-[var(--bg-main)] shadow-[0_0_14px_var(--accent-glow)]"
+          <circle cx="480" cy="22" r="3.2" fill="var(--lavender-accent)" fillOpacity="0.9" />
+        </motion.svg>
+        <motion.div
+          style={reduced ? undefined : { x: trackX }}
+          className="absolute flex items-center gap-4 whitespace-nowrap font-mono text-[9.5px] font-medium tracking-[0.2em] text-[var(--text-subtle)]/75 uppercase will-change-transform"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-secondary)]" />
-        </motion.span>
+          {labels.map((item, idx) => (
+            <span key={item} className="inline-flex items-center gap-4">
+              <span>{item}</span>
+              {idx < labels.length - 1 && (
+                <span className="h-1 w-1 rotate-45 bg-[var(--accent-secondary)]/65" />
+              )}
+            </span>
+          ))}
+        </motion.div>
       </div>
     );
   }
@@ -588,27 +583,41 @@ export function SectionDivider({
     <div
       ref={ref}
       aria-hidden="true"
-      style={{ perspective: '760px' }}
-      className="pointer-events-none relative mx-auto flex h-11 w-full max-w-6xl items-center justify-center overflow-hidden px-4"
+      className="pointer-events-none relative mx-auto flex h-14 w-full max-w-6xl flex-col items-center justify-center gap-1.5 overflow-hidden px-4 sm:h-16"
     >
-      <motion.div
-        style={reduced ? undefined : { scaleX: bridgeMorph }}
-        className="h-px w-full origin-center bg-gradient-to-r from-transparent via-[var(--accent-secondary)]/60 to-transparent shadow-[0_0_14px_var(--accent-glow)]"
+      <div
+        data-cu-parallax="0.06"
+        className="absolute inset-x-24 h-6 rounded-full bg-[radial-gradient(ellipse_at_center,var(--accent-glow)_0%,var(--lavender-glow)_48%,transparent_75%)] opacity-55 blur-lg will-change-transform"
       />
+      <div className="relative flex w-full items-center justify-center">
+        <div
+          data-cu-reveal="line-draw"
+          className="h-px w-full origin-center bg-gradient-to-r from-transparent via-[var(--accent-secondary)]/45 via-50% to-transparent"
+        />
+        {!reduced && (
+          <motion.div
+            style={{ left: flareX }}
+            className="absolute top-1/2 h-[2px] w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-transparent via-[var(--lavender-accent)] to-transparent opacity-80 blur-[0.5px] will-change-transform"
+          />
+        )}
+        <motion.span
+          style={reduced ? { transform: 'rotate(45deg)' } : { rotate: diamondRotate }}
+          className="absolute h-2.5 w-2.5 border border-[var(--lavender-accent)]/85 bg-[var(--bg-main)] shadow-[0_0_12px_var(--lavender-glow)] will-change-transform"
+        />
+      </div>
+
       <motion.div
-        style={
-          reduced
-            ? undefined
-            : {
-                scale: portalScale,
-                rotateX: portalTilt,
-                rotateZ: portalSpin,
-                transformStyle: 'preserve-3d',
-              }
-        }
-        className="absolute flex h-9 w-24 items-center justify-center rounded-full border border-[var(--accent-secondary)]/55 bg-[radial-gradient(circle,var(--accent-glow)_0%,transparent_72%)] will-change-transform"
+        style={reduced ? undefined : { x: trackX }}
+        className="flex items-center gap-4 whitespace-nowrap font-mono text-[9.5px] font-medium tracking-[0.22em] text-[var(--text-subtle)]/75 uppercase will-change-transform"
       >
-        <span className="h-2 w-2 rounded-full border border-[var(--accent-secondary)] bg-[var(--bg-card)] shadow-[0_0_12px_var(--accent-secondary)]" />
+        {labels.map((item, idx) => (
+          <span key={item} className="inline-flex items-center gap-4">
+            <span>{item}</span>
+            {idx < labels.length - 1 && (
+              <span className="h-1 w-1 rotate-45 bg-[var(--accent-secondary)]/60" />
+            )}
+          </span>
+        ))}
       </motion.div>
     </div>
   );
@@ -784,20 +793,22 @@ export function GlobalFlightPath() {
         />
         <span className="absolute top-[88%] left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--accent-secondary)] shadow-[0_0_8px_var(--accent-secondary)]" />
         <svg viewBox="0 0 64 64" fill="none" className="h-full w-full drop-shadow-[0_0_10px_var(--accent-glow)]">
+          {/* Sculpted ogive fuselage & swept crescent wings */}
           <path
-            d="M32 6 L36 22 L56 36 L56 40 L36 33 L35 46 L44 52 L44 55 L32 50 L20 55 L20 52 L29 46 L28 33 L8 40 L8 36 L28 22 Z"
-            fill="rgba(169, 111, 130, 0.2)"
+            d="M32 4 C34.6 10 35.4 17 35.8 23.5 C43.5 28 52 33 58 37.5 C58.6 38.6 58.2 39.8 56.6 39.6 C49.5 38.2 42 36.2 35.6 35 L34.8 46.5 C39 49 43.2 51.8 45.8 54 C46.2 54.8 45.6 55.6 44.4 55.2 L34.2 51.4 L32 54.5 L29.8 51.4 L19.6 55.2 C18.4 55.6 17.8 54.8 18.2 54 C20.8 51.8 25 49 29.2 46.5 L28.4 35 C22 36.2 14.5 38.2 7.4 39.6 C5.8 39.8 5.4 38.6 6 37.5 C12 33 20.5 28 28.2 23.5 C28.6 17 29.4 10 32 4 Z"
+            fill="rgba(169, 111, 130, 0.24)"
             stroke="var(--accent-secondary)"
-            strokeWidth="1.5"
+            strokeWidth="1.45"
             strokeLinejoin="round"
           />
           <path
-            d="M32 6 L32 50 M16 37 L32 27 L48 37"
+            d="M32 6 L32 52 M15 37.5 C21 33 26.5 29.5 32 27.5 C37.5 29.5 43 33 49 37.5"
             stroke="var(--accent-main)"
             strokeOpacity="0.72"
             strokeWidth="1"
+            strokeLinecap="round"
           />
-          <circle cx="32" cy="17" r="1.4" fill="var(--accent-secondary)" />
+          <ellipse cx="32" cy="17.5" rx="1.6" ry="3.8" fill="var(--lavender-accent)" fillOpacity="0.88" />
         </svg>
       </div>
     </div>
@@ -916,7 +927,8 @@ export function BackToTopButton() {
 
   useEffect(() => {
     const onScroll = () => {
-      setShow(window.scrollY > 560);
+      const shouldShow = window.scrollY > 560;
+      setShow((prev) => (prev === shouldShow ? prev : shouldShow));
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -935,7 +947,7 @@ export function BackToTopButton() {
           onClick={() => window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })}
           aria-label={lang === 'ar' ? 'العودة إلى الأعلى' : 'Back to top'}
           title={lang === 'ar' ? 'العودة إلى الأعلى' : 'Back to top'}
-          className="group fixed bottom-5 end-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)]/85 text-[var(--accent-secondary)] shadow-[0_10px_28px_-10px_var(--accent-glow)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:bg-[var(--accent-strong)] hover:text-[#F5EEF0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] xl:end-24"
+          className="group fixed bottom-5 end-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)]/85 text-[var(--accent-secondary)] shadow-[0_10px_28px_-10px_var(--accent-glow)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:bg-[var(--accent-strong)] hover:text-[#F5EEF0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] md:bottom-5 md:end-4 xl:end-24"
         >
           <ArrowUp
             className="h-4.5 w-4.5 transition-transform duration-200 group-hover:-translate-y-0.5"
@@ -1006,10 +1018,28 @@ export function CursorSpotlight() {
 }
 
 export function AmbientBackdrop() {
+  const reduced = useReducedMotion();
+  const { scrollY, scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.001 });
+  const velocity = useVelocity(scrollY);
+  const smoothVel = useSpring(velocity, { stiffness: 160, damping: 28 });
+
+  const haloAX = useTransform(smoothProgress, [0, 0.5, 1], ['-6%', '12%', '-4%']);
+  const haloAY = useTransform(smoothProgress, [0, 1], ['-4%', '28%']);
+  const haloBX = useTransform(smoothProgress, [0, 0.5, 1], ['8%', '-12%', '6%']);
+  const haloBY = useTransform(smoothProgress, [0, 1], ['14%', '-18%']);
+  const velBoost = useTransform(smoothVel, [-1600, 0, 1600], [1.14, 1, 1.14]);
+
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="absolute -top-44 -left-36 h-[420px] w-[420px] rounded-full bg-[var(--mesh-a)] blur-3xl opacity-65 dark:opacity-55" />
-      <div className="absolute top-[28%] -right-36 h-[380px] w-[380px] rounded-full bg-[var(--mesh-b)] blur-3xl opacity-60 dark:opacity-45" />
+      <motion.div
+        style={reduced ? undefined : { x: haloAX, y: haloAY, scale: velBoost }}
+        className="absolute -top-40 -left-32 h-[440px] w-[440px] rounded-full bg-[var(--mesh-a)] opacity-60 blur-3xl will-change-transform dark:opacity-50"
+      />
+      <motion.div
+        style={reduced ? undefined : { x: haloBX, y: haloBY, scale: velBoost }}
+        className="absolute top-[30%] -right-32 h-[400px] w-[400px] rounded-full bg-[var(--mesh-b)] opacity-55 blur-3xl will-change-transform dark:opacity-45"
+      />
     </div>
   );
 }

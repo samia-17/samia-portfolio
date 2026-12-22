@@ -43,7 +43,13 @@ import {
 } from '../data/portfolioData';
 import { usePreferences } from '../context/PreferencesContext';
 import type { TestimonialItem } from '../types/portfolio';
-import { BrandLogo, HighlightDurationText, MagneticWrap, SectionHeading } from './MotionPrimitives';
+import {
+  BrandLogo,
+  HighlightDurationText,
+  MagneticWrap,
+  ScrollKineticCard,
+  SectionHeading,
+} from './MotionPrimitives';
 import { FreelancePlatformsPopover } from './FreelancePlatformsPopover';
 
 const MILESTONE_ICONS: Record<string, LucideIcon> = {
@@ -64,6 +70,7 @@ export function AchievementsSection() {
     offset: ['start 86%', 'end 62%'],
   });
   const routeFill = useSpring(scrollYProgress, { stiffness: 120, damping: 24, restDelta: 0.001 });
+  const routeBeaconPos = useTransform(routeFill, [0, 1], ['0%', '100%']);
 
   return (
     <section
@@ -83,7 +90,7 @@ export function AchievementsSection() {
           {!reduced && (
             <div
               aria-hidden="true"
-              className="pointer-events-none mb-4 hidden h-[2px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)] sm:block"
+              className="pointer-events-none relative mb-5 hidden h-[2.5px] w-full rounded-full bg-[var(--border-subtle)] sm:block"
             >
               <motion.div
                 style={{
@@ -92,59 +99,67 @@ export function AchievementsSection() {
                 }}
                 className="h-full w-full rounded-full bg-gradient-to-r from-[var(--accent-main)] via-[var(--accent-secondary)] to-[var(--accent-main)] shadow-[0_0_12px_var(--accent-glow)]"
               />
+              <motion.span
+                style={isRtl ? { right: routeBeaconPos } : { left: routeBeaconPos }}
+                className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-[#FFF2F7] bg-[var(--accent-secondary)] shadow-[0_0_12px_2px_var(--accent-glow)]"
+              />
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
           {items.map((item, idx) => {
             const Icon = MILESTONE_ICONS[item.id] ?? Sparkles;
-            const slideX = (idx % 2 === 0 ? -24 : 24) * (isRtl ? -1 : 1);
             return (
-              <motion.article
+              <div
                 key={item.id}
-                initial={reduced ? { opacity: 1 } : { opacity: 0, x: slideX, scale: 0.93 }}
-                whileInView={{ opacity: 1, x: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.08 }}
-                transition={{ duration: 0.5, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1] }}
-                className="hover-gradient-border group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:shadow-[0_14px_34px_-14px_var(--accent-glow)]"
+                data-cu-parallax={idx % 2 === 0 ? '-0.024' : '0.024'}
+                className="h-full will-change-transform"
               >
-                <div className="flex items-start gap-3.5">
-                  <motion.div
-                    initial={reduced ? undefined : { scale: 0.65, rotate: -14 }}
-                    whileInView={reduced ? undefined : { scale: 1, rotate: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 18, delay: idx * 0.06 + 0.1 }}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--accent-secondary)] transition-transform duration-200 group-hover:scale-105"
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </motion.div>
+                <ScrollKineticCard
+                  variant="milestone-reveal"
+                  delayMs={idx * 75}
+                  className="h-full"
+                >
+                  <article className="hover-gradient-border metallic-card-sweep group h-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-secondary)] hover:shadow-[0_14px_34px_-14px_var(--accent-glow)]">
+                    <div className="flex items-start gap-3.5">
+                      <motion.div
+                        initial={reduced ? undefined : { scale: 0.65, rotate: -14 }}
+                        whileInView={reduced ? undefined : { scale: 1, rotate: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ type: 'spring', stiffness: 260, damping: 18, delay: idx * 0.06 + 0.1 }}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--accent-secondary)] transition-transform duration-200 group-hover:scale-105"
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </motion.div>
 
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--accent-secondary)] uppercase">
-                        {item.org}
-                      </p>
-                      {item.officialUrl && (
-                        <a
-                          href={item.officialUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[var(--accent-secondary)] hover:underline"
-                        >
-                          <span>{item.officialLabel ?? item.officialUrl}</span>
-                          <ExternalLink className="h-2.5 w-2.5 rtl:scale-x-[-1]" aria-hidden="true" />
-                        </a>
-                      )}
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--accent-secondary)] uppercase">
+                            {item.org}
+                          </p>
+                          {item.officialUrl && (
+                            <a
+                              href={item.officialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[var(--accent-secondary)] hover:underline"
+                            >
+                              <span>{item.officialLabel ?? item.officialUrl}</span>
+                              <ExternalLink className="h-2.5 w-2.5 rtl:scale-x-[-1]" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                        <h3 className="mt-1 font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
+                          <HighlightDurationText text={item.title} />
+                        </h3>
+                        <p className="mt-1.5 text-xs font-normal leading-relaxed text-[var(--text-muted)] sm:text-sm">
+                          {item.description}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="mt-1 font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
-                      <HighlightDurationText text={item.title} />
-                    </h3>
-                    <p className="mt-1.5 text-xs font-normal leading-relaxed text-[var(--text-muted)] sm:text-sm">
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-              </motion.article>
+                  </article>
+                </ScrollKineticCard>
+              </div>
             );
           })}
           </div>
@@ -167,7 +182,7 @@ function TestimonialCard({ item }: { item: TestimonialItem }) {
   const metaLine = item.company ? `${item.role} · ${item.company}` : item.role;
 
   return (
-    <article className="hover-gradient-border relative flex h-full flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-start shadow-[var(--card-shadow)] transition-[border-color,box-shadow] duration-200 hover:border-[var(--accent-secondary)] sm:p-7 dark:bg-[var(--bg-card)]/95">
+    <article className="hover-gradient-border metallic-card-sweep relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-start shadow-[var(--card-shadow)] transition-[border-color,box-shadow] duration-200 hover:border-[var(--accent-secondary)] sm:p-7 dark:bg-[var(--bg-card)]/95">
       <div>
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-inset)] text-[var(--accent-secondary)]">
           <Quote className="h-4.5 w-4.5" aria-hidden="true" />
@@ -690,98 +705,94 @@ export function TestimonialsSection() {
         )}
 
         {testimonials.length > 0 ? (
-          <div
-            role="region"
-            aria-roledescription="carousel"
-            aria-label={copy.title}
-            tabIndex={totalSlides > 1 ? 0 : undefined}
-            onKeyDown={handleCarouselKeyDown}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] focus-visible:rounded-2xl"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${lang}-${safeSlide}-${cardsPerSlide}`}
-                initial={
-                  reduced
-                    ? { opacity: 1 }
-                    : {
-                        opacity: 0,
-                        x: slideDirection * (isRtl ? -24 : 24),
-                      }
-                }
-                animate={{ opacity: 1, x: 0 }}
-                exit={
-                  reduced
-                    ? { opacity: 1 }
-                    : {
-                        opacity: 0,
-                        x: slideDirection * (isRtl ? 24 : -24),
-                      }
-                }
-                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                className={
-                  cardsPerSlide === 2
-                    ? 'grid gap-5 md:grid-cols-2'
-                    : 'mx-auto max-w-2xl'
-                }
-              >
-                {visibleTestimonials.map((item) => (
-                  <TestimonialCard key={item.id} item={item} />
-                ))}
-              </motion.div>
-            </AnimatePresence>
-
-            {totalSlides > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => goToSlide(safeSlide - 1, -1)}
-                  aria-label={copy.prevSlideLabel}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)] hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+          <ScrollKineticCard variant="editorial-card">
+            <div
+              role="region"
+              aria-roledescription="carousel"
+              aria-label={copy.title}
+              tabIndex={totalSlides > 1 ? 0 : undefined}
+              onKeyDown={handleCarouselKeyDown}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] focus-visible:rounded-2xl"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`${lang}-${safeSlide}-${cardsPerSlide}`}
+                  initial={
+                    reduced
+                      ? { opacity: 1 }
+                      : {
+                          opacity: 0,
+                          x: slideDirection * (isRtl ? -24 : 24),
+                        }
+                  }
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={
+                    reduced
+                      ? { opacity: 1 }
+                      : {
+                          opacity: 0,
+                          x: slideDirection * (isRtl ? 24 : -24),
+                        }
+                  }
+                  transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                  className={
+                    cardsPerSlide === 2
+                      ? 'grid gap-5 md:grid-cols-2'
+                      : 'mx-auto max-w-2xl'
+                  }
                 >
-                  <ChevronLeft className="h-4.5 w-4.5 rtl:scale-x-[-1]" aria-hidden="true" />
-                </button>
+                  {visibleTestimonials.map((item) => (
+                    <TestimonialCard key={item.id} item={item} />
+                  ))}
+                </motion.div>
+              </AnimatePresence>
 
-                <div className="flex items-center gap-2" role="tablist" aria-label={copy.title}>
-                  {Array.from({ length: totalSlides }).map((_, idx) => {
-                    const isActive = idx === safeSlide;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        aria-label={`${copy.slideIndicatorPrefix} ${idx + 1}`}
-                        onClick={() => goToSlide(idx, idx > safeSlide ? 1 : -1)}
-                        className={`h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] ${
-                          isActive
-                            ? 'w-7 bg-[var(--accent-secondary)]'
-                            : 'w-2.5 bg-[var(--border-strong)] hover:bg-[var(--accent-main)]'
-                        }`}
-                      />
-                    );
-                  })}
+              {totalSlides > 1 && (
+                <div className="mt-6 flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(safeSlide - 1, -1)}
+                    aria-label={copy.prevSlideLabel}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)] hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+                  >
+                    <ChevronLeft className="h-4.5 w-4.5 rtl:scale-x-[-1]" aria-hidden="true" />
+                  </button>
+
+                  <div className="flex items-center gap-2" role="tablist" aria-label={copy.title}>
+                    {Array.from({ length: totalSlides }).map((_, idx) => {
+                      const isActive = idx === safeSlide;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          aria-label={`${copy.slideIndicatorPrefix} ${idx + 1}`}
+                          onClick={() => goToSlide(idx, idx > safeSlide ? 1 : -1)}
+                          className={`h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] ${
+                            isActive
+                              ? 'w-7 bg-[var(--accent-secondary)]'
+                              : 'w-2.5 bg-[var(--border-strong)] hover:bg-[var(--accent-main)]'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(safeSlide + 1, 1)}
+                    aria-label={copy.nextSlideLabel}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)] hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+                  >
+                    <ChevronRight className="h-4.5 w-4.5 rtl:scale-x-[-1]" aria-hidden="true" />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => goToSlide(safeSlide + 1, 1)}
-                  aria-label={copy.nextSlideLabel}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)] hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
-                >
-                  <ChevronRight className="h-4.5 w-4.5 rtl:scale-x-[-1]" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </ScrollKineticCard>
         ) : (
-          <motion.div
-            initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.92 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, amount: 0.1 }}
-            transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto max-w-3xl"
-          >
+          <ScrollKineticCard variant="editorial-card" className="mx-auto max-w-3xl">
             <div className="hover-gradient-border relative flex flex-col items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-7 text-center shadow-[var(--card-shadow)] sm:rounded-3xl sm:p-10 dark:bg-[var(--bg-card)]/92">
               <motion.div
                 initial={reduced ? undefined : { scale: 0.72, opacity: 0 }}
@@ -802,7 +813,7 @@ export function TestimonialsSection() {
                 {copy.comingSoonBody}
               </p>
             </div>
-          </motion.div>
+          </ScrollKineticCard>
         )}
       </div>
     </section>
@@ -843,7 +854,14 @@ function ContactLightField({ targetRef }: { targetRef: RefObject<HTMLElement | n
           scale: glowScale,
           opacity: glowOpacity,
         }}
-        className="absolute -bottom-24 left-1/2 h-72 w-[44rem] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(226,184,200,0.28)_0%,rgba(235,208,198,0.14)_48%,transparent_75%)] blur-3xl will-change-transform dark:bg-[radial-gradient(ellipse_at_center,rgba(216,170,184,0.18)_0%,rgba(169,111,130,0.07)_48%,transparent_75%)]"
+        className="absolute -bottom-24 left-1/2 h-80 w-[46rem] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(226,184,200,0.28)_0%,rgba(196,181,253,0.18)_46%,transparent_76%)] blur-3xl will-change-transform dark:bg-[radial-gradient(ellipse_at_center,rgba(216,170,184,0.2)_0%,rgba(196,181,253,0.14)_46%,transparent_76%)]"
+      />
+      <motion.div
+        style={{
+          scale: glowScale,
+          opacity: glowOpacity,
+        }}
+        className="pointer-events-none absolute top-[18%] left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,240,246,0.24)_0%,rgba(216,170,184,0.16)_38%,rgba(196,181,253,0.1)_60%,transparent_76%)] blur-2xl will-change-transform"
       />
       <motion.svg
         viewBox="0 0 1200 420"
@@ -902,6 +920,29 @@ function ContactLightField({ targetRef }: { targetRef: RefObject<HTMLElement | n
           style={{ pathLength: arcSecondary }}
         />
 
+        {/* Subtle luminous focal convergence core at runway apex */}
+        <motion.circle
+          cx="600"
+          cy="110"
+          r="44"
+          stroke="var(--lavender-accent)"
+          strokeOpacity="0.28"
+          strokeWidth="1"
+          strokeDasharray="4 6"
+          animate={inView ? { scale: [0.94, 1.06, 0.94], opacity: [0.3, 0.72, 0.3] } : undefined}
+          transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ originX: '600px', originY: '110px' }}
+        />
+        <motion.circle
+          cx="600"
+          cy="110"
+          r="5"
+          fill="var(--accent-secondary)"
+          animate={inView ? { scale: [0.9, 1.25, 0.9], opacity: [0.55, 0.95, 0.55] } : undefined}
+          transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ originX: '600px', originY: '110px' }}
+        />
+
         {/* Sequentially Illuminated Runway Edge Marker Lights */}
         {RUNWAY_MARKERS.map((pair, idx) => (
           <g key={idx}>
@@ -953,7 +994,7 @@ export function ContactAndFooter({
 }: {
   selectedPlanRequest?: { subject: string; nonce: number } | null;
 } = {}) {
-  const { lang, isRtl } = usePreferences();
+  const { lang } = usePreferences();
   const copy = UI_COPY[lang].contact;
   const footerCopy = UI_COPY[lang].footer;
   const profile = getProfile(lang);
@@ -985,6 +1026,8 @@ export function ContactAndFooter({
     mailtoHref: string;
   } | null>(null);
   const [draftCopied, setDraftCopied] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deliveryStatus, setDeliveryStatus] = useState<'sent' | 'fallback' | null>(null);
   const [platformNotice, setPlatformNotice] = useState<string | null>(null);
 
   const buildDraftBody = () => {
@@ -1003,8 +1046,9 @@ export function ContactAndFooter({
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: typeof errors = {};
     if (name.trim().length < 2) nextErrors.name = copy.errName;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = copy.errEmail;
@@ -1013,16 +1057,54 @@ export function ContactAndFooter({
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       setSubmittedDraft(null);
+      setDeliveryStatus(null);
       return;
     }
 
     setErrors({});
+    setSubmitting(true);
+    setDeliveryStatus(null);
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     const effectiveSubject = subject.trim() || `${copy.defaultSubjectPrefix} ${trimmedName}`;
     const trimmedMessage = message.trim();
     const bodyText = buildDraftBody();
     const mailtoHref = `mailto:${CONTACT_INFO.email}?subject=${encodeURIComponent(effectiveSubject)}&body=${encodeURIComponent(bodyText)}`;
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          subject: effectiveSubject,
+          message: trimmedMessage,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+
+      if (res.ok && json?.ok) {
+        setSubmittedDraft({
+          name: trimmedName,
+          email: trimmedEmail,
+          subject: effectiveSubject,
+          message: trimmedMessage,
+          bodyText,
+          mailtoHref,
+        });
+        setDeliveryStatus('sent');
+        setName('');
+        setEmail('');
+        setSubject('');
+        setMessage('');
+        return;
+      }
+    } catch {
+      // Fall back to mailto draft cleanly below
+    } finally {
+      setSubmitting(false);
+    }
 
     setSubmittedDraft({
       name: trimmedName,
@@ -1032,6 +1114,7 @@ export function ContactAndFooter({
       bodyText,
       mailtoHref,
     });
+    setDeliveryStatus('fallback');
     window.location.href = mailtoHref;
   };
 
@@ -1052,11 +1135,9 @@ export function ContactAndFooter({
           />
 
           <div className="grid items-stretch gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-            <motion.div
-              initial={reduced ? { opacity: 1 } : { opacity: 0, x: isRtl ? 28 : -28, y: 12 }}
-              whileInView={{ opacity: 1, x: 0, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
+            <div
+              data-cu-reveal="finale-card"
+              style={{ '--cu-delay': '40ms' } as React.CSSProperties}
               className="flex flex-col justify-between gap-3.5"
             >
               <div className="hover-gradient-border rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
@@ -1157,15 +1238,17 @@ export function ContactAndFooter({
               </a>
 
               <FreelancePlatformsPopover />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={reduced ? { opacity: 1 } : { opacity: 0, x: isRtl ? -28 : 28, y: 16 }}
-              whileInView={{ opacity: 1, x: 0, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-              className="hover-gradient-border flex h-full flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6"
+            <div
+              data-cu-reveal="finale-form"
+              style={{ '--cu-delay': '110ms' } as React.CSSProperties}
+              className="hover-gradient-border relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-[var(--card-shadow)] sm:p-6"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[var(--lavender-accent)]/60 to-transparent"
+              />
               <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col gap-3.5 sm:gap-4">
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
                   <div>
@@ -1252,9 +1335,16 @@ export function ContactAndFooter({
                 <MagneticWrap strength={0.12} className="w-full">
                   <button
                     type="submit"
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-strong)] py-3 text-sm font-bold text-[#F5EEF0] shadow-[0_8px_24px_-8px_var(--accent-glow)] transition-all duration-200 hover:bg-[var(--accent-main)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+                    disabled={submitting}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent-strong)] py-3 text-sm font-bold text-[#F5EEF0] shadow-[0_8px_24px_-8px_var(--accent-glow)] transition-all duration-200 hover:bg-[var(--accent-main)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] disabled:opacity-60"
                   >
-                    <span>{copy.submitBtn}</span>
+                    <span>
+                      {submitting
+                        ? lang === 'ar'
+                          ? 'جارٍ الإرسال...'
+                          : 'Sending...'
+                        : copy.submitBtn}
+                    </span>
                     <Send className="h-4 w-4 rtl:scale-x-[-1]" aria-hidden="true" />
                   </button>
                 </MagneticWrap>
@@ -1270,7 +1360,13 @@ export function ContactAndFooter({
                           className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-secondary)]"
                           aria-hidden="true"
                         />
-                        <span>{copy.successNote}</span>
+                        <span>
+                          {deliveryStatus === 'sent'
+                            ? lang === 'ar'
+                              ? 'تم إرسال رسالتك بنجاح إلى سامية حسن.'
+                              : 'Your message has been delivered directly to Samia Hassan.'
+                            : copy.successNote}
+                        </span>
                       </div>
 
                       <div
@@ -1342,7 +1438,7 @@ export function ContactAndFooter({
                   </div>
                 )}
               </form>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>

@@ -2,34 +2,73 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { usePreferences } from '../context/PreferencesContext';
 
-interface CrystalDust {
+interface LuminousDust {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  depth: number; // 0.35 (far) .. 1.0 (near)
+  depth: number;
+  size: number;
+  phase: number;
+  tone: 'rose' | 'blush' | 'pearl';
+  gather: number;
+  cooldown: number;
+}
+
+interface OrbitalCrystalFragment {
+  orbitRx: number;
+  orbitRy: number;
+  tilt: number;
+  inclination: number;
+  angle: number;
+  speed: number;
+  rot: number;
+  rotVel: number;
+  size: number;
+  phase: number;
+  tone: 'deepRose' | 'blush' | 'pearl';
+}
+
+interface RosePetal {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  depth: number;
   size: number;
   rot: number;
   rotVel: number;
-  phase: number;
-  tone: 'rose' | 'blush' | 'pearl';
-  gather: number; // 0..1 brief cursor gather state
-  cooldown: number; // prevents permanent sticking around cursor
+  flutterPhase: number;
+  flutterSpeed: number;
+  swayPhaseA: number;
+  swayPhaseB: number;
+  swayFreqA: number;
+  swayFreqB: number;
+  swayAmp: number;
+  curveAmp: number;
+  curveFreq: number;
+  curvePhase: number;
+  life: number;
+  duration: number;
+  tone: 'deepRose' | 'dustyPink' | 'softBlush';
+  tiltBias: number;
+  active: boolean;
+  isBloomBurst: boolean;
+  dissolvesToDust: boolean;
+  dissolvedEmitted: boolean;
 }
 
-interface LightButterflyWisp {
-  active: boolean;
-  progress: number;
+
+interface CenterParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  life: number;
   duration: number;
-  cooldown: number;
-  startX: number;
-  startY: number;
-  ctrlX: number;
-  ctrlY: number;
-  endX: number;
-  endY: number;
-  scale: number;
-  flapPhase: number;
+  tone: 'rose' | 'blush' | 'lavender' | 'pearl';
+  drag: number;
 }
 
 interface SectionRange {
@@ -38,6 +77,9 @@ interface SectionRange {
   center: number;
   end: number;
 }
+
+const INTERACTIVE_BLOCKER =
+  'a, button, input, textarea, select, label, [role="button"], [role="tab"], [data-interactive-card], [data-project-card], header, nav, [role="dialog"], form';
 
 const SECTION_IDS = [
   'home',
@@ -54,7 +96,6 @@ const SECTION_IDS = [
 
 const OUTER_PETAL_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 const INNER_PETAL_ANGLES = [22, 82, 142, 202, 262, 322] as const;
-const NEURAL_SPOKES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -64,19 +105,34 @@ function lerp(a: number, b: number, t: number) {
   return a + (b - a) * clamp(t, 0, 1);
 }
 
-function sectionBell(viewMidY: number, range: SectionRange | undefined, margin = 180): number {
+function smoothstep(t: number) {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
+function easeInOutCubic(t: number) {
+  const c = clamp(t, 0, 1);
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+/** Frame-rate-independent exponential smoothing factor */
+function dampFactor(rate: number, dtSec: number) {
+  return 1 - Math.exp(-rate * dtSec);
+}
+
+function sectionBell(viewMidY: number, range: SectionRange | undefined, margin = 190): number {
   if (!range) return 0;
   const start = range.start - margin;
   const end = range.end + margin;
   if (viewMidY <= start || viewMidY >= end) return 0;
   if (viewMidY >= range.start && viewMidY <= range.end) {
-    // High plateau across the entire section height, peaking smoothly near center
-    const normCenter = Math.abs(viewMidY - range.center) / Math.max(120, (range.end - range.start) * 0.5);
-    return clamp(1 - normCenter * 0.22, 0.78, 1);
+    const normCenter =
+      Math.abs(viewMidY - range.center) / Math.max(120, (range.end - range.start) * 0.5);
+    return clamp(1 - normCenter * 0.2, 0.8, 1);
   }
   const edgeDist = viewMidY < range.start ? range.start - viewMidY : viewMidY - range.end;
   const t = clamp(1 - edgeDist / margin, 0, 1);
-  return Math.pow(Math.sin(t * Math.PI * 0.5), 1.4) * 0.78;
+  return Math.pow(Math.sin(t * Math.PI * 0.5), 1.45) * 0.8;
 }
 
 function sectionProgress(viewMidY: number, range: SectionRange | undefined): number {
@@ -86,40 +142,39 @@ function sectionProgress(viewMidY: number, range: SectionRange | undefined): num
 }
 
 /**
- * "THE ROYAL ENCHANTED UNIVERSE"
- * Architectural feminine luxury 3D digital universe combining:
- * - Volumetric charcoal & rose-quartz lighting + flowing pearlescent liquid silk ribbons
- * - Floating refractive glass spheres, transparent rose-quartz crystal sculptures & fragments
- * - Signature Evolving 3D Crystal Flower transforming across Hero, About, Education, Skills,
- *   Training/Services, Projects, Achievements, and Contact
- * - Brief crystal-dust cursor gathering/dispersal & occasional ultra-delicate light butterflies
- *
- * Strictly non-interactive (`pointer-events-none`) below `<main>` so native scrolling, text
- * legibility, portrait clarity, and all UI controls stay completely unobstructed.
+ * "THE ROYAL ENCHANTED UNIVERSE" — CINEMATIC 3D CRYSTAL ROSE SCENE
+ * Unified Canvas 2D + Decoupled CSS 3D centerpiece architecture:
+ * - Rich translucent deep rose-pink crystal rose with realistic facet refraction, internal ember glow & prismatic rim caustics
+ * - Organic individually staggered breathing motion across 8 outer + 6 inner petals
+ * - 9 desktop (5 mobile) weightless falling rose petals emerging visibly from the crystal with independent drift & flutter
+ * - 3 desktop (2 mobile) translucent 3D-projected silk ribbons with rose-chrome crest highlights
+ * - 7 desktop (4 mobile) tiny cut crystal fragments orbiting gracefully in depth around the rose
+ * - Soft diagonal volumetric rays behind the crystal + sparse dust motes + breathing rose halo
+ * - Section-driven Neural Network (Skills) & Counter-Rotating Aviation Radar (Projects)
  */
 export function RoyalEnchantedUniverse() {
   const motionReduced = useReducedMotion();
-  const { theme } = usePreferences();
+  const { theme, lang } = usePreferences();
   const [mqlReduced, setMqlReduced] = useState(false);
   const reduced = !!motionReduced || mqlReduced;
   const isLight = theme === 'light';
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stage3DRef = useRef<HTMLDivElement>(null);
+  const triggerKeyboardRoseRef = useRef<(() => void) | null>(null);
 
-  // Signature Crystal Flower refs
+  // Strictly separated transform hierarchy refs (zero conflicting overwrites)
   const flowerPosRef = useRef<HTMLDivElement>(null);
+  const flowerScaleRef = useRef<HTMLDivElement>(null);
+  const flowerMouseTiltRef = useRef<HTMLDivElement>(null);
   const flowerStageRef = useRef<HTMLDivElement>(null);
   const flowerAuraRef = useRef<HTMLDivElement>(null);
-  const flowerRingARef = useRef<HTMLDivElement>(null);
-  const flowerRingBRef = useRef<HTMLDivElement>(null);
+  const flowerInnerGlowRef = useRef<HTMLDivElement>(null);
+  const flowerShimmerRef = useRef<HTMLDivElement>(null);
   const flowerCoreRef = useRef<HTMLDivElement>(null);
-  const flowerNeuralRef = useRef<SVGSVGElement>(null);
-  const flowerRadarRef = useRef<SVGSVGElement>(null);
   const outerPetalRefs = useRef<Array<HTMLDivElement | null>>([]);
   const innerPetalRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  // Section-linked 3D scene layers
+  // Architectural side crystal prisms & chapter ambient overlays
   const aboutPortalRef = useRef<HTMLDivElement>(null);
   const portalLayerRefs = useRef<Array<HTMLDivElement | null>>([]);
   const eduTimelineRef = useRef<HTMLDivElement>(null);
@@ -129,9 +184,6 @@ export function RoyalEnchantedUniverse() {
   const achievementsArcRef = useRef<HTMLDivElement>(null);
   const milestoneCrystalRefs = useRef<Array<HTMLDivElement | null>>([]);
   const contactPathsRef = useRef<HTMLDivElement>(null);
-
-  // Floating 3D glass spheres & rose-quartz crystal sculptures
-  const sphereRefs = useRef<Array<HTMLDivElement | null>>([]);
   const shardRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useEffect(() => {
@@ -144,7 +196,7 @@ export function RoyalEnchantedUniverse() {
   }, []);
 
   useEffect(() => {
-    if (reduced || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -175,7 +227,7 @@ export function RoyalEnchantedUniverse() {
     };
     setupSize();
 
-    // Measure actual document-space [top, bottom] for every section
+    // Measure document-space bounds via ResizeObserver (no RAF layout thrash)
     let sectionMap: Record<string, SectionRange> = {};
     let maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
 
@@ -200,22 +252,32 @@ export function RoyalEnchantedUniverse() {
     };
     measureSections();
 
-    // Multi-depth micro-crystal fragments (faceted prisms, never circles/snow/leaves)
-    const dustCount = compactMode ? 14 : 36;
-    const crystals: CrystalDust[] = Array.from({ length: dustCount }, (_, i) => {
-      const depth = 0.36 + ((i * 29) % 64) / 100;
-      const roll = i % 5;
-      const tone: CrystalDust['tone'] =
-        roll === 0 ? 'pearl' : roll % 2 === 0 ? 'blush' : 'rose';
+    let resizeObsTimeout: number | null = null;
+    const scheduleMeasure = () => {
+      if (resizeObsTimeout !== null) return;
+      resizeObsTimeout = window.setTimeout(() => {
+        resizeObsTimeout = null;
+        measureSections();
+      }, 150);
+    };
+    const bodyResizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleMeasure) : null;
+    bodyResizeObserver?.observe(document.body);
+
+    // 1) Sparse luminous floating dust particles (18 desktop, 8 compact)
+    const dustCount = compactMode ? 8 : 18;
+    const dustMotes: LuminousDust[] = Array.from({ length: dustCount }, (_, i) => {
+      const depth = 0.38 + ((i * 41) % 62) / 100;
+      const roll = i % 3;
+      const tone: LuminousDust['tone'] =
+        roll === 0 ? 'pearl' : roll === 1 ? 'blush' : 'rose';
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.2 * depth,
-        vy: (-0.06 - Math.random() * 0.14) * depth,
+        vx: (Math.random() - 0.5) * 0.16 * depth,
+        vy: (-0.04 - Math.random() * 0.1) * depth,
         depth,
-        size: (2.2 + depth * 2.8) * (tone === 'pearl' ? 0.9 : 1.05),
-        rot: Math.random() * Math.PI * 2,
-        rotVel: (Math.random() - 0.5) * 0.015,
+        size: 1.8 + depth * 2.4,
         phase: Math.random() * Math.PI * 2,
         tone,
         gather: 0,
@@ -223,53 +285,125 @@ export function RoyalEnchantedUniverse() {
       };
     });
 
-    // 2 occasional ultra-delicate light-based mini butterfly wisps (disabled on compact devices)
-    const wisps: LightButterflyWisp[] = compactMode
-      ? []
-      : [
-          {
-            active: false,
-            progress: 0,
-            duration: 9.5,
-            cooldown: 2.2,
-            startX: width * 0.12,
-            startY: height * 0.72,
-            ctrlX: width * 0.48,
-            ctrlY: height * 0.24,
-            endX: width * 0.9,
-            endY: height * 0.35,
-            scale: 0.95,
-            flapPhase: 0,
-          },
-          {
-            active: false,
-            progress: 0,
-            duration: 11,
-            cooldown: 7.5,
-            startX: width * 0.88,
-            startY: height * 0.68,
-            ctrlX: width * 0.54,
-            ctrlY: height * 0.28,
-            endX: width * 0.1,
-            endY: height * 0.3,
-            scale: 0.78,
-            flapPhase: 1.8,
-          },
-        ];
+    // 2) Graceful orbital 3D translucent crystal gem fragments around the rose (7 desktop, 4 compact)
+    const fragmentCount = compactMode ? 4 : 7;
+    const fragTones: OrbitalCrystalFragment['tone'][] = ['deepRose', 'blush', 'pearl'];
+    const crystalFragments: OrbitalCrystalFragment[] = Array.from(
+      { length: fragmentCount },
+      (_, i) => ({
+        orbitRx: 156 + (i % 3) * 34 + ((i * 13) % 20),
+        orbitRy: 80 + (i % 4) * 22,
+        tilt: -0.52 + ((i * 0.42) % 1.2),
+        inclination: (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.16),
+        angle: (i / fragmentCount) * Math.PI * 2,
+        speed: (i % 2 === 0 ? 0.13 : -0.1) * (0.85 + (i % 3) * 0.14),
+        rot: i * 1.15,
+        rotVel: (i % 2 === 0 ? 1 : -1) * (0.2 + (i % 3) * 0.08),
+        size: 6.4 + (i % 3) * 2.1,
+        phase: i * 1.37,
+        tone: fragTones[i % fragTones.length],
+      })
+    );
 
-    const resetWisp = (w: LightButterflyWisp, idx: number) => {
-      const leftToRight = idx % 2 === 0;
-      w.active = true;
-      w.progress = 0;
-      w.duration = 9 + Math.random() * 4;
-      w.startX = leftToRight ? -30 : width + 30;
-      w.startY = height * (0.35 + Math.random() * 0.45);
-      w.ctrlX = width * (0.35 + Math.random() * 0.3);
-      w.ctrlY = height * (0.14 + Math.random() * 0.28);
-      w.endX = leftToRight ? width + 30 : -30;
-      w.endY = height * (0.2 + Math.random() * 0.42);
-      w.scale = 0.76 + Math.random() * 0.28;
+    // 3) Blooming Rose Petal Engine: ambient pool + bloom release burst petals
+    const initialCrystalX = isMobileViewport ? width * 0.5 : width * 0.84;
+    const initialCrystalY = isMobileViewport ? height * 0.44 : height * 0.27;
+    const maxAmbientPetals = compactMode ? 6 : 13;
+    const petalTones: RosePetal['tone'][] = ['deepRose', 'dustyPink', 'softBlush'];
+
+    const spawnPetalFromCrystal = (
+      p: RosePetal,
+      cx: number,
+      cy: number,
+      initialLife = 0,
+      isBloomWave = false,
+      burstAngle?: number,
+      burstTier: 'outer' | 'inner' = 'outer'
+    ) => {
+      const angle = burstAngle !== undefined ? burstAngle : Math.random() * Math.PI * 2;
+      const radius = isBloomWave
+        ? (burstTier === 'outer' ? 18 + Math.random() * 26 : 10 + Math.random() * 18)
+        : 18 + Math.random() * 44;
+      p.x = cx + Math.cos(angle) * radius;
+      p.y = cy + Math.sin(angle) * radius;
+      if (isBloomWave) {
+        const baseSpeed =
+          burstTier === 'outer'
+            ? 1.55 + Math.random() * 1.15
+            : 0.95 + Math.random() * 0.78;
+        const speed = baseSpeed * (0.76 + p.depth * 0.44);
+        const swirlDir = Math.random() > 0.5 ? 1 : -1;
+        const swirlAmt = speed * (0.28 + Math.random() * 0.22) * swirlDir;
+        p.vx = Math.cos(angle) * speed - Math.sin(angle) * swirlAmt;
+        p.vy = Math.sin(angle) * speed * 0.86 + Math.cos(angle) * swirlAmt * 0.8 + 0.04;
+        p.duration = burstTier === 'outer' ? 6.6 + Math.random() * 3.8 : 7.4 + Math.random() * 3.8;
+        p.isBloomBurst = true;
+      } else {
+        const dirSign = cx > width * 0.5 ? -1 : 1;
+        p.vx = dirSign * (0.16 + Math.random() * 0.24) * (0.6 + p.depth * 0.5);
+        p.vy = (0.2 + Math.random() * 0.24) * (0.6 + p.depth * 0.5);
+        p.duration = 13 + Math.random() * 8;
+        p.isBloomBurst = false;
+      }
+      p.rot = isBloomWave ? angle + Math.PI * 0.5 + (Math.random() - 0.5) * 0.8 : Math.random() * Math.PI * 2;
+      p.rotVel = (Math.random() - 0.5) * (isBloomWave ? 0.026 : 0.009);
+      p.flutterPhase = Math.random() * Math.PI * 2;
+      p.flutterSpeed = isBloomWave ? 1.5 + Math.random() * 1.0 : 0.72 + Math.random() * 0.65;
+      p.swayPhaseA = Math.random() * Math.PI * 2;
+      p.swayPhaseB = Math.random() * Math.PI * 2;
+      p.swayFreqA = isBloomWave ? 0.62 + Math.random() * 0.4 : 0.44 + Math.random() * 0.34;
+      p.swayFreqB = 0.24 + Math.random() * 0.2;
+      p.swayAmp = (isBloomWave ? 0.32 + Math.random() * 0.36 : 0.24 + Math.random() * 0.32) * (0.65 + p.depth * 0.45);
+      p.curveAmp = (0.18 + Math.random() * 0.28) * (Math.random() > 0.5 ? 1 : -1);
+      p.curveFreq = 0.28 + Math.random() * 0.26;
+      p.curvePhase = Math.random() * Math.PI * 2;
+      p.life = initialLife;
+      p.tiltBias = 0.24 + Math.random() * 0.22;
+      p.active = true;
+      p.dissolvesToDust = isBloomWave ? Math.random() < 0.54 : Math.random() < 0.36;
+      p.dissolvedEmitted = false;
     };
+
+    const petals: RosePetal[] = Array.from({ length: maxAmbientPetals }, (_, i) => {
+      const depth = 0.42 + ((i * 43) % 58) / 100;
+      const p: RosePetal = {
+        x: initialCrystalX,
+        y: initialCrystalY,
+        vx: -0.22,
+        vy: 0.26,
+        depth,
+        size: 8.6 + depth * 8.2,
+        rot: (i * 2.39996) % (Math.PI * 2),
+        rotVel: 0.004,
+        flutterPhase: i * 1.47,
+        flutterSpeed: 0.9,
+        swayPhaseA: i * 2.1,
+        swayPhaseB: i * 0.9,
+        swayFreqA: 0.5,
+        swayFreqB: 0.3,
+        swayAmp: 0.28,
+        curveAmp: 0.22,
+        curveFreq: 0.35,
+        curvePhase: i * 1.1,
+        life: (i + 0.35) / maxAmbientPetals,
+        duration: 15,
+        tone: petalTones[i % petalTones.length],
+        tiltBias: 0.28,
+        active: i < (compactMode ? 4 : 6),
+        isBloomBurst: false,
+        dissolvesToDust: i % 3 === 0,
+        dissolvedEmitted: false,
+      };
+      spawnPetalFromCrystal(p, initialCrystalX, initialCrystalY, (i + 0.35) / maxAmbientPetals);
+      p.active = i < (compactMode ? 4 : 6);
+      const elapsedSec = p.life * p.duration;
+      p.x += p.vx * elapsedSec * 15 + Math.sin(p.swayPhaseA + elapsedSec * 0.3) * 18;
+      p.y += p.vy * elapsedSec * 15;
+      return p;
+    });
+
+    const bloomPetals: RosePetal[] = [];
+    const centerParticles: CenterParticle[] = [];
 
     let targetScrollY = window.scrollY;
     let smoothScrollY = window.scrollY;
@@ -277,8 +411,8 @@ export function RoyalEnchantedUniverse() {
 
     let pointerX = width * 0.5;
     let pointerY = height * 0.4;
-    let mouseNormX = 0; // -1..1
-    let mouseNormY = 0; // -1..1
+    let mouseNormX = 0;
+    let mouseNormY = 0;
     let smoothMouseX = 0;
     let smoothMouseY = 0;
     let pointerActive = false;
@@ -287,60 +421,102 @@ export function RoyalEnchantedUniverse() {
     let lastTime = performance.now();
     let clock = 0;
 
-    const onScroll = () => {
-      targetScrollY = window.scrollY;
-    };
+    // Interactive Living Rose close / bud-pause / bloom-burst state machine
+    let isPressingRose = false;
+    let roseLockedClosed = false;
+    let pressStartedClosed = false;
+    let pendingReopenAfterClose = false;
+    let isHoveringRose = false;
+    let pressHoldElapsed = 0;
+    let budHoldTimer = 0;
+    let secondaryBurstTimer = 0;
+    let closeTimeline = 0;
+    let budCompleteEmitted = false;
+    let closeOuter = 0;
+    let closeInner = 0;
+    let bloomPulse = 0;
+    let hoverGlow = 0;
+    let lastCrystalX = initialCrystalX;
+    let lastCrystalY = initialCrystalY;
+    let lastRoseHitRadius = (isMobileViewport ? 118 : 156) * (isMobileViewport ? 0.68 : 1.02);
+    let lastActiveChapter: string | null = null;
+    let lastTransitionBurstClock = -10;
 
-    const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      mouseNormX = (e.clientX / Math.max(1, width)) * 2 - 1;
-      mouseNormY = (e.clientY / Math.max(1, height)) * 2 - 1;
-      pointerActive = true;
-    };
-
-    const onPointerLeave = () => {
-      pointerActive = false;
-      mouseNormX = 0;
-      mouseNormY = 0;
-    };
-
-    const onResize = () => {
-      setupSize();
-      measureSections();
-    };
-
-    const onVisibility = () => {
-      hidden = document.hidden;
-      if (!hidden && rafId === null) {
-        lastTime = performance.now();
-        rafId = window.requestAnimationFrame(frame);
-      }
-    };
-
-    // Periodically refresh section heights (lazy images, tabs switching in Skills/Projects)
-    let measureCounter = 0;
+    // Smoothed chapter weights & flower coordinates for zero-jump section transitions
+    let sHeroW = 1;
+    let sAboutW = 0;
+    let sEduW = 0;
+    let sEduProg = 0;
+    let sSkillsW = 0;
+    let sSilkConnectW = 0;
+    let sProjectsW = 0;
+    let sAchievementsW = 0;
+    let sAchievementsProg = 0;
+    let sContactW = 0;
+    let smoothFlowerX = isMobileViewport ? 50 : 84;
+    let smoothFlowerY = isMobileViewport ? 44 : 27;
+    let smoothFlowerScale = isMobileViewport ? 0.68 : 1.02;
 
     const palette = isLight
       ? {
-          roseRgb: '196, 124, 150',
-          blushRgb: '230, 178, 198',
-          pearlRgb: '240, 208, 196',
-          chromeRgb: '168, 102, 126',
-          silkAlpha: 0.28,
-          glowAlpha: 0.25,
-          particleScale: 0.92,
+          roseRgb: '194, 24, 91',
+          blushRgb: '234, 128, 174',
+          pearlRgb: '255, 226, 238',
+          lavenderRgb: '127, 105, 216',
+          chromeRgb: '165, 31, 89',
+          silkAlpha: 0.22,
+          glowAlpha: 0.28,
         }
       : {
-          roseRgb: '169, 111, 130',
-          blushRgb: '222, 174, 190',
-          pearlRgb: '248, 236, 232',
-          chromeRgb: '238, 202, 214',
-          silkAlpha: 0.34,
+          roseRgb: '214, 51, 132',
+          blushRgb: '246, 168, 204',
+          pearlRgb: '255, 238, 246',
+          lavenderRgb: '196, 181, 253',
+          chromeRgb: '240, 200, 218',
+          silkAlpha: 0.24,
           glowAlpha: 0.3,
-          particleScale: 1.05,
         };
+
+    // Diagonal soft volumetric light rays passing behind the crystal rose
+    const drawVolumetricCrystalRays = (cx: number, cy: number, scale: number) => {
+      const rayConfigs = [
+        { angle: -0.62, spread: 0.16, len: 430 * scale, op: isLight ? 0.11 : 0.12, phase: 0.2 },
+        { angle: -0.34, spread: 0.22, len: 510 * scale, op: isLight ? 0.14 : 0.15, phase: 1.7 },
+        { angle: -0.05, spread: 0.15, len: 400 * scale, op: isLight ? 0.095 : 0.1, phase: 3.1 },
+      ];
+      for (let i = 0; i < rayConfigs.length; i += 1) {
+        const r = rayConfigs[i];
+        const swayAng = r.angle + Math.sin(clock * 0.2 + r.phase) * 0.05 + smoothMouseX * 0.04;
+        const breatheOp = r.op * (0.76 + 0.24 * Math.sin(clock * 0.38 + r.phase));
+        const halfA = swayAng - r.spread;
+        const halfB = swayAng + r.spread;
+        const ex1 = cx + Math.cos(halfA) * r.len;
+        const ey1 = cy + Math.sin(halfA) * r.len;
+        const ex2 = cx + Math.cos(halfB) * r.len;
+        const ey2 = cy + Math.sin(halfB) * r.len;
+        const bx = cx - Math.cos(swayAng) * (r.len * 0.38);
+        const by = cy - Math.sin(swayAng) * (r.len * 0.38);
+
+        const grad = ctx.createLinearGradient(
+          bx,
+          by,
+          cx + Math.cos(swayAng) * r.len,
+          cy + Math.sin(swayAng) * r.len
+        );
+        grad.addColorStop(0, `rgba(${palette.pearlRgb}, 0)`);
+        grad.addColorStop(0.26, `rgba(${palette.blushRgb}, ${breatheOp.toFixed(3)})`);
+        grad.addColorStop(0.64, `rgba(${palette.roseRgb}, ${(breatheOp * 0.48).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
+
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(ex1, ey1);
+        ctx.lineTo(ex2, ey2);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+    };
 
     const drawLiquidSilkRibbon = (
       baseYRatio: number,
@@ -353,8 +529,8 @@ export function RoyalEnchantedUniverse() {
     ) => {
       const yCenter =
         height * baseYRatio +
-        smoothMouseY * 18 * parallaxFactor -
-        (smoothScrollNorm - 0.5) * 70 * parallaxFactor;
+        smoothMouseY * 14 * parallaxFactor -
+        (smoothScrollNorm - 0.5) * 60 * parallaxFactor;
       const segments = compactMode ? 12 : 22;
       const topPts: Array<{ x: number; y: number }> = [];
       const botPts: Array<{ x: number; y: number }> = [];
@@ -363,16 +539,15 @@ export function RoyalEnchantedUniverse() {
         const u = i / segments;
         const x = lerp(-width * 0.06, width * 1.06, u);
         const wave =
-          Math.sin(u * Math.PI * freq + clock * 0.55 + twistPhase) * amp +
-          Math.cos(u * Math.PI * (freq * 0.5) - clock * 0.35 + twistPhase) * (amp * 0.35);
-        const pinch = 0.35 + 0.65 * Math.abs(Math.sin(u * Math.PI * 1.5 + clock * 0.4 + twistPhase));
-        const halfW = thickness * pinch * (0.8 + opacityBoost * 0.28);
-        const yMid = yCenter + wave + smoothMouseX * Math.sin(u * Math.PI) * 14 * parallaxFactor;
+          Math.sin(u * Math.PI * freq + clock * 0.42 + twistPhase) * amp +
+          Math.cos(u * Math.PI * (freq * 0.5) - clock * 0.26 + twistPhase) * (amp * 0.32);
+        const pinch = 0.35 + 0.65 * Math.abs(Math.sin(u * Math.PI * 1.5 + clock * 0.32 + twistPhase));
+        const halfW = thickness * pinch * (0.75 + opacityBoost * 0.24);
+        const yMid = yCenter + wave + smoothMouseX * Math.sin(u * Math.PI) * 12 * parallaxFactor;
         topPts.push({ x, y: yMid - halfW });
         botPts.push({ x, y: yMid + halfW });
       }
 
-      // Pearlescent translucent liquid silk body
       ctx.beginPath();
       ctx.moveTo(topPts[0].x, topPts[0].y);
       for (let i = 1; i < topPts.length; i += 1) {
@@ -381,7 +556,6 @@ export function RoyalEnchantedUniverse() {
         ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + curr.x) * 0.5, (prev.y + curr.y) * 0.5);
       }
       ctx.lineTo(topPts[topPts.length - 1].x, topPts[topPts.length - 1].y);
-
       for (let i = botPts.length - 1; i >= 0; i -= 1) {
         const curr = botPts[i];
         const prev = botPts[Math.min(botPts.length - 1, i + 1)];
@@ -390,76 +564,421 @@ export function RoyalEnchantedUniverse() {
       ctx.closePath();
 
       const grad = ctx.createLinearGradient(0, yCenter - amp - thickness, width, yCenter + amp + thickness);
-      const bodyAlpha = palette.silkAlpha * (0.62 + opacityBoost * 0.45);
+      const bodyAlpha = palette.silkAlpha * (0.4 + opacityBoost * 0.32);
       grad.addColorStop(0, `rgba(${palette.roseRgb}, 0)`);
-      grad.addColorStop(0.2, `rgba(${palette.roseRgb}, ${(bodyAlpha * 0.55).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(${palette.blushRgb}, ${(bodyAlpha * 0.78).toFixed(3)})`);
-      grad.addColorStop(0.75, `rgba(${palette.pearlRgb}, ${(bodyAlpha * 0.42).toFixed(3)})`);
+      grad.addColorStop(0.25, `rgba(${palette.roseRgb}, ${(bodyAlpha * 0.5).toFixed(3)})`);
+      grad.addColorStop(0.52, `rgba(${palette.blushRgb}, ${(bodyAlpha * 0.72).toFixed(3)})`);
+      grad.addColorStop(0.78, `rgba(${palette.pearlRgb}, ${(bodyAlpha * 0.4).toFixed(3)})`);
       grad.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
       ctx.fillStyle = grad;
       ctx.fill();
-
-      // Metallic rose-chrome silk rim highlight along upper fold
-      ctx.beginPath();
-      ctx.moveTo(topPts[0].x, topPts[0].y);
-      for (let i = 1; i < topPts.length; i += 1) {
-        const prev = topPts[i - 1];
-        const curr = topPts[i];
-        ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + curr.x) * 0.5, (prev.y + curr.y) * 0.5);
-      }
-      const edgeGrad = ctx.createLinearGradient(0, 0, width, 0);
-      const edgeAlpha = clamp(
-        (isLight ? 0.22 : 0.16) + opacityBoost * (isLight ? 0.24 : 0.24),
-        0,
-        isLight ? 0.52 : 0.46
-      );
-      edgeGrad.addColorStop(0, `rgba(${palette.chromeRgb}, 0)`);
-      edgeGrad.addColorStop(0.32, `rgba(${palette.chromeRgb}, ${edgeAlpha.toFixed(3)})`);
-      edgeGrad.addColorStop(0.55, `rgba(${palette.pearlRgb}, ${(edgeAlpha * 1.15).toFixed(3)})`);
-      edgeGrad.addColorStop(0.82, `rgba(${palette.roseRgb}, ${(edgeAlpha * 0.85).toFixed(3)})`);
-      edgeGrad.addColorStop(1, `rgba(${palette.chromeRgb}, 0)`);
-      ctx.strokeStyle = edgeGrad;
-      ctx.lineWidth = isLight ? 1.25 : 1.1;
-      ctx.stroke();
     };
 
-    const drawLightButterfly = (x: number, y: number, headingRad: number, scale: number, flap: number, alpha: number) => {
-      if (alpha <= 0.01) return;
+    const drawOrbitalCrystalFragment = (
+      x: number,
+      y: number,
+      rot: number,
+      s: number,
+      depthAlpha: number,
+      tone: OrbitalCrystalFragment['tone'],
+      shimmerPhase: number
+    ) => {
+      const shimmer = 0.74 + 0.26 * Math.sin(shimmerPhase);
+      const baseRgb = isLight
+        ? tone === 'deepRose'
+          ? '165, 31, 89'
+          : tone === 'blush'
+            ? '214, 51, 132'
+            : '194, 24, 91'
+        : tone === 'deepRose'
+          ? '214, 51, 132'
+          : tone === 'blush'
+            ? '242, 132, 182'
+            : '255, 214, 232';
+
+      const alpha = clamp(depthAlpha * shimmer * (isLight ? 0.92 : 0.88), 0.24, 0.96);
+
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(headingRad + Math.PI * 0.5);
-      ctx.scale(scale, scale);
+      ctx.rotate(rot);
 
-      const wingSpan = 11 * (0.45 + 0.55 * Math.abs(Math.sin(flap)));
-      ctx.lineWidth = isLight ? 1.2 : 1.05;
-      ctx.strokeStyle = isLight
-        ? `rgba(154, 86, 110, ${(alpha * 0.78).toFixed(3)})`
-        : `rgba(${palette.pearlRgb}, ${(alpha * 0.85).toFixed(3)})`;
-      ctx.fillStyle = isLight
-        ? `rgba(232, 180, 200, ${(alpha * 0.45).toFixed(3)})`
-        : `rgba(${palette.blushRgb}, ${(alpha * 0.24).toFixed(3)})`;
-
-      // Left delicate light-wing pair
       ctx.beginPath();
-      ctx.moveTo(0, -2);
-      ctx.bezierCurveTo(-wingSpan * 1.05, -10, -wingSpan * 1.15, 2, -2, 3);
-      ctx.bezierCurveTo(-wingSpan * 0.72, 6, -wingSpan * 0.55, 11, 0, 5);
-      // Right delicate light-wing pair
-      ctx.moveTo(0, -2);
-      ctx.bezierCurveTo(wingSpan * 1.05, -10, wingSpan * 1.15, 2, 2, 3);
-      ctx.bezierCurveTo(wingSpan * 0.72, 6, wingSpan * 0.55, 11, 0, 5);
+      ctx.moveTo(0, -s * 1.42);
+      ctx.lineTo(s * 0.74, -s * 0.45);
+      ctx.lineTo(s * 0.56, s * 0.94);
+      ctx.lineTo(0, s * 1.4);
+      ctx.lineTo(-s * 0.56, s * 0.94);
+      ctx.lineTo(-s * 0.74, -s * 0.45);
+      ctx.closePath();
+
+      const gemGrad = ctx.createLinearGradient(-s * 0.6, -s * 1.2, s * 0.7, s * 1.2);
+      gemGrad.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.64).toFixed(3)})`);
+      gemGrad.addColorStop(0.42, `rgba(${baseRgb}, ${(alpha * 0.84).toFixed(3)})`);
+      gemGrad.addColorStop(1, `rgba(${baseRgb}, ${(alpha * 0.98).toFixed(3)})`);
+      ctx.fillStyle = gemGrad;
       ctx.fill();
+
+      // Crown highlight facet
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 1.32);
+      ctx.lineTo(s * 0.52, -s * 0.42);
+      ctx.lineTo(0, s * 0.16);
+      ctx.lineTo(-s * 0.52, -s * 0.42);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(255, 236, 245, ${(alpha * 0.58).toFixed(3)})`;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 1.42);
+      ctx.lineTo(s * 0.74, -s * 0.45);
+      ctx.lineTo(s * 0.56, s * 0.94);
+      ctx.lineTo(0, s * 1.4);
+      ctx.lineTo(-s * 0.56, s * 0.94);
+      ctx.lineTo(-s * 0.74, -s * 0.45);
+      ctx.closePath();
+      ctx.strokeStyle = isLight
+        ? `rgba(112, 13, 59, ${(alpha * 0.88).toFixed(3)})`
+        : `rgba(255, 236, 245, ${(alpha * 0.82).toFixed(3)})`;
+      ctx.lineWidth = 0.95;
       ctx.stroke();
 
-      // Tiny luminous core pearl
-      ctx.beginPath();
-      ctx.arc(0, 1, 1.5, 0, Math.PI * 2);
-      ctx.fillStyle = isLight
-        ? `rgba(154, 86, 110, ${(alpha * 0.9).toFixed(3)})`
-        : `rgba(${palette.pearlRgb}, ${alpha.toFixed(3)})`;
-      ctx.fill();
       ctx.restore();
     };
+
+    const drawRosePetal = (p: RosePetal, alpha: number) => {
+      if (alpha <= 0.01) return;
+      const flutter = Math.cos(p.flutterPhase);
+      const scaleY = p.tiltBias + (1 - p.tiltBias) * Math.abs(flutter);
+      const s = p.size;
+      const crispness = clamp((p.depth - 0.34) / 0.66, 0, 1);
+
+      let cBase = '';
+      let cMid = '';
+      let cTip = '';
+      let cRim = '';
+
+      if (isLight) {
+        if (p.tone === 'deepRose') {
+          cBase = '142, 20, 74';
+          cMid = '194, 24, 91';
+          cTip = '226, 72, 138';
+          cRim = '255, 198, 224';
+        } else if (p.tone === 'dustyPink') {
+          cBase = '168, 48, 98';
+          cMid = '214, 76, 136';
+          cTip = '242, 146, 188';
+          cRim = '255, 228, 240';
+        } else {
+          cBase = '196, 82, 132';
+          cMid = '234, 134, 178';
+          cTip = '255, 208, 228';
+          cRim = '255, 246, 250';
+        }
+      } else {
+        if (p.tone === 'deepRose') {
+          cBase = '156, 28, 86';
+          cMid = '214, 51, 132';
+          cTip = '244, 130, 180';
+          cRim = '255, 214, 232';
+        } else if (p.tone === 'dustyPink') {
+          cBase = '180, 62, 114';
+          cMid = '226, 108, 160';
+          cTip = '250, 178, 210';
+          cRim = '255, 236, 244';
+        } else {
+          cBase = '204, 108, 150';
+          cMid = '240, 164, 198';
+          cTip = '255, 220, 236';
+          cRim = '255, 248, 252';
+        }
+      }
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, scaleY);
+
+      if (crispness < 0.65) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s * 0.92, s * 1.12, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cMid}, ${(alpha * (0.22 - crispness * 0.14)).toFixed(3)})`;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.92);
+      ctx.bezierCurveTo(-s * 0.72, s * 0.54, -s * 0.96, -s * 0.34, -s * 0.38, -s * 0.84);
+      ctx.bezierCurveTo(-s * 0.14, -s * 1.02, -s * 0.02, -s * 0.78, 0.04 * s, -s * 0.76);
+      ctx.bezierCurveTo(s * 0.12, -s * 0.82, s * 0.36, -s * 1.0, s * 0.56, -s * 0.72);
+      ctx.bezierCurveTo(s * 0.98, -s * 0.22, s * 0.68, s * 0.58, 0, s * 0.92);
+      ctx.closePath();
+
+      const grad = ctx.createRadialGradient(-s * 0.15, -s * 0.2, s * 0.08, 0, 0, s * 1.08);
+      grad.addColorStop(0, `rgba(${cTip}, ${(alpha * 0.94).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(${cMid}, ${(alpha * 0.9).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${cBase}, ${(alpha * 0.96).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      const edgeLight = 0.28 + 0.55 * Math.max(0, flutter);
+      ctx.strokeStyle = `rgba(${cRim}, ${(alpha * edgeLight * (0.5 + crispness * 0.5)).toFixed(3)})`;
+      ctx.lineWidth = 0.7 + crispness * 0.4;
+      ctx.stroke();
+
+      if (crispness > 0.52) {
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.78);
+        ctx.quadraticCurveTo(-s * 0.08, 0, 0, -s * 0.58);
+        ctx.strokeStyle = `rgba(${cRim}, ${(alpha * 0.28 * crispness).toFixed(3)})`;
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    const emitCenterSparks = (
+      x: number,
+      y: number,
+      count: number,
+      speedScale = 1,
+      tones: CenterParticle['tone'][] = ['pearl', 'blush', 'lavender', 'rose']
+    ) => {
+      for (let i = 0; i < count; i += 1) {
+        if (centerParticles.length >= (compactMode ? 24 : 48)) centerParticles.shift();
+        const angle = (i / Math.max(1, count)) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+        const speed = (0.45 + Math.random() * 0.95) * speedScale;
+        centerParticles.push({
+          x: x + Math.cos(angle) * (4 + Math.random() * 10),
+          y: y + Math.sin(angle) * (4 + Math.random() * 10),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.08,
+          size: 2.1 + Math.random() * 2.6,
+          life: 0,
+          duration: 1.2 + Math.random() * 0.9,
+          tone: tones[i % tones.length],
+          drag: 1.4 + Math.random() * 0.8,
+        });
+      }
+    };
+
+    const emitBloomPetalRing = (count: number, tier: 'outer' | 'inner', angleOffset = 0) => {
+      const maxBurstPool = compactMode ? 18 : 36;
+      for (let i = 0; i < count; i += 1) {
+        if (bloomPetals.length >= maxBurstPool) bloomPetals.shift();
+        const depth = 0.48 + ((i * 37 + (tier === 'inner' ? 19 : 0)) % 52) / 100;
+        const p: RosePetal = {
+          x: lastCrystalX,
+          y: lastCrystalY,
+          vx: 0,
+          vy: 0,
+          depth,
+          size: (tier === 'outer' ? 9.4 : 8.2) + depth * 9.0,
+          rot: 0,
+          rotVel: 0,
+          flutterPhase: 0,
+          flutterSpeed: 1.4,
+          swayPhaseA: 0,
+          swayPhaseB: 0,
+          swayFreqA: 0.65,
+          swayFreqB: 0.32,
+          swayAmp: 0.36,
+          curveAmp: 0.25,
+          curveFreq: 0.4,
+          curvePhase: i * 0.9,
+          life: 0,
+          duration: 7.5,
+          tone: petalTones[(i + (tier === 'inner' ? 1 : 0)) % petalTones.length],
+          tiltBias: 0.26,
+          active: true,
+          isBloomBurst: true,
+          dissolvesToDust: i % 2 === 0,
+          dissolvedEmitted: false,
+        };
+        const burstAngle =
+          angleOffset + (i / Math.max(1, count)) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+        spawnPetalFromCrystal(p, lastCrystalX, lastCrystalY, 0, true, burstAngle, tier);
+        bloomPetals.push(p);
+      }
+    };
+
+    const triggerBloomRelease = () => {
+      isPressingRose = false;
+      roseLockedClosed = false;
+      pressStartedClosed = false;
+      pendingReopenAfterClose = false;
+      budCompleteEmitted = false;
+      budHoldTimer = 0;
+      secondaryBurstTimer = 0.13;
+      bloomPulse = 1.25;
+      emitCenterSparks(
+        lastCrystalX,
+        lastCrystalY,
+        compactMode ? 10 : 20,
+        1.25,
+        ['pearl', 'blush', 'lavender', 'rose']
+      );
+      emitBloomPetalRing(compactMode ? 9 : 16, 'outer', Math.random() * 0.4);
+    };
+
+    const beginRoseClose = () => {
+      budCompleteEmitted = false;
+      budHoldTimer = 0;
+      secondaryBurstTimer = 0;
+      emitCenterSparks(lastCrystalX, lastCrystalY, compactMode ? 5 : 9, 1.05, ['pearl', 'lavender', 'blush']);
+    };
+
+    triggerKeyboardRoseRef.current = () => {
+      if (reduced) return;
+      if (roseLockedClosed && closeTimeline >= 1) {
+        triggerBloomRelease();
+      } else {
+        roseLockedClosed = true;
+        pendingReopenAfterClose = true;
+        beginRoseClose();
+      }
+    };
+
+    const renderStaticReducedScene = () => {
+      const fPosX = isMobileViewport ? 50 : 84;
+      const fPosY = isMobileViewport ? 44 : 27;
+      const fScale = isMobileViewport ? 0.68 : 1.02;
+      const cx = (fPosX / 100) * width;
+      const cy = (fPosY / 100) * height;
+
+      if (flowerPosRef.current) {
+        flowerPosRef.current.style.transform = `translate3d(calc(${fPosX}vw - 50%), calc(${fPosY}vh - 50%), 0)`;
+      }
+      if (flowerScaleRef.current) {
+        flowerScaleRef.current.style.transform = `scale(${fScale})`;
+      }
+
+      ctx.clearRect(0, 0, width, height);
+      const mainGlowR = (compactMode ? 300 : 560) * fScale;
+      const gMain = ctx.createRadialGradient(cx, cy, 0, cx, cy, mainGlowR);
+      gMain.addColorStop(0, `rgba(${palette.blushRgb}, 0.24)`);
+      gMain.addColorStop(0.4, `rgba(${palette.roseRgb}, 0.14)`);
+      gMain.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
+      ctx.fillStyle = gMain;
+      ctx.fillRect(0, 0, width, height);
+
+      drawVolumetricCrystalRays(cx, cy, fScale);
+
+      for (let i = 0; i < crystalFragments.length; i += 1) {
+        const f = crystalFragments[i];
+        const rx = f.orbitRx * fScale;
+        const ry = f.orbitRy * fScale;
+        const lx = Math.cos(f.angle) * rx;
+        const ly = Math.sin(f.angle) * ry;
+        const fx = cx + lx * Math.cos(f.tilt) - ly * Math.sin(f.tilt);
+        const fy = cy + lx * Math.sin(f.tilt) + ly * Math.cos(f.tilt);
+        drawOrbitalCrystalFragment(fx, fy, f.rot, f.size, 0.78, f.tone, f.phase);
+      }
+      for (let i = 0; i < petals.length; i += 1) {
+        if (!petals[i].active) continue;
+        drawRosePetal(petals[i], 0.78);
+      }
+    };
+
+    if (reduced) {
+      renderStaticReducedScene();
+      const onReducedResize = () => {
+        setupSize();
+        renderStaticReducedScene();
+      };
+      window.addEventListener('resize', onReducedResize, { passive: true });
+      return () => {
+        triggerKeyboardRoseRef.current = null;
+        if (resizeObsTimeout !== null) window.clearTimeout(resizeObsTimeout);
+        bodyResizeObserver?.disconnect();
+        window.removeEventListener('resize', onReducedResize);
+      };
+    }
+
+    const onScroll = () => {
+      targetScrollY = window.scrollY;
+    };
+
+    const isOverInteractiveUi = (target: EventTarget | null) =>
+      target instanceof Element && !!target.closest(INTERACTIVE_BLOCKER);
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button > 0) return;
+      if (isOverInteractiveUi(e.target)) return;
+      const dist = Math.hypot(e.clientX - lastCrystalX, e.clientY - lastCrystalY);
+      if (dist <= lastRoseHitRadius) {
+        isPressingRose = true;
+        pressHoldElapsed = 0;
+        pressStartedClosed = roseLockedClosed;
+        if (!pressStartedClosed) {
+          beginRoseClose();
+        }
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') {
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        mouseNormX = (e.clientX / Math.max(1, width)) * 2 - 1;
+        mouseNormY = (e.clientY / Math.max(1, height)) * 2 - 1;
+        pointerActive = true;
+      }
+
+      const dist = Math.hypot(e.clientX - lastCrystalX, e.clientY - lastCrystalY);
+      const insideRose = dist <= lastRoseHitRadius && !isOverInteractiveUi(e.target);
+      isHoveringRose = insideRose;
+
+      // If user is holding & drags off the rose after a long press, ensure closure completes before blooming
+      if (isPressingRose && !pressStartedClosed && pressHoldElapsed >= 0.36 && dist > lastRoseHitRadius * 1.18) {
+        isPressingRose = false;
+        if (closeTimeline >= 1) {
+          triggerBloomRelease();
+        } else {
+          roseLockedClosed = true;
+          pendingReopenAfterClose = true;
+        }
+      }
+    };
+
+    const onPointerUpOrCancel = () => {
+      if (!isPressingRose) return;
+      isPressingRose = false;
+      if (pressStartedClosed) {
+        pressStartedClosed = false;
+        if (closeTimeline >= 1) {
+          triggerBloomRelease();
+        } else {
+          roseLockedClosed = true;
+          pendingReopenAfterClose = true;
+        }
+        return;
+      }
+      // Click or press release: ensure 100% closure into the bud, then automatically bloom open with petal burst
+      if (pressHoldElapsed >= 0.36 && closeTimeline >= 1) {
+        triggerBloomRelease();
+      } else {
+        roseLockedClosed = true;
+        pendingReopenAfterClose = true;
+      }
+    };
+
+    const onPointerLeave = () => {
+      pointerActive = false;
+      isHoveringRose = false;
+      mouseNormX = 0;
+      mouseNormY = 0;
+      if (isPressingRose) {
+        onPointerUpOrCancel();
+      }
+    };
+
+    const onResize = () => {
+      setupSize();
+      measureSections();
+    };
+
+    const dtFactor = (dtSec: number) => dtSec * 60;
 
     const frame = (now: number) => {
       rafId = null;
@@ -467,445 +986,690 @@ export function RoyalEnchantedUniverse() {
 
       const dt = Math.min(34, Math.max(1, now - lastTime));
       const dtSec = dt / 1000;
-      const dtNorm = dt / 16.67;
       lastTime = now;
       clock += dtSec;
 
-      measureCounter += 1;
-      if (measureCounter % 45 === 0) {
-        measureSections();
-      }
+      const scrollDamp = dampFactor(10.5, dtSec);
+      const mouseDamp = dampFactor(4.6, dtSec);
+      const weightDamp = dampFactor(5.6, dtSec);
 
-      smoothScrollY += (targetScrollY - smoothScrollY) * 0.2;
+      smoothScrollY += (targetScrollY - smoothScrollY) * scrollDamp;
       smoothScrollNorm = clamp(smoothScrollY / maxScroll, 0, 1);
       const viewMidY = smoothScrollY + height * 0.46;
-      smoothMouseX += (mouseNormX - smoothMouseX) * 0.08;
-      smoothMouseY += (mouseNormY - smoothMouseY) * 0.08;
+      smoothMouseX += (mouseNormX - smoothMouseX) * mouseDamp;
+      smoothMouseY += (mouseNormY - smoothMouseY) * mouseDamp;
 
-      // Chapter influence weights (0..1) evaluated at viewport vertical midpoint
-      const heroW = sectionBell(viewMidY, sectionMap.home, 140);
-      const aboutW = sectionBell(viewMidY, sectionMap.about, 160);
-      const eduW = sectionBell(viewMidY, sectionMap.education, 160);
-      const eduProg = sectionProgress(viewMidY, sectionMap.education);
-      const skillsW = sectionBell(viewMidY, sectionMap.skills, 180);
-      const expW = sectionBell(viewMidY, sectionMap.experience, 160);
-      const servicesW = sectionBell(viewMidY, sectionMap.services, 180);
-      const silkConnectW = clamp(Math.max(expW * 0.85, servicesW), 0, 1);
-      const projectsW = sectionBell(viewMidY, sectionMap.projects, 180);
-      const achievementsW = sectionBell(viewMidY, sectionMap.achievements, 180);
-      const achievementsProg = sectionProgress(viewMidY, sectionMap.achievements);
-      const contactW = Math.max(
+      // Chapter influence weights smoothly damped
+      const rawHeroW = sectionBell(viewMidY, sectionMap.home, 150);
+      const rawAboutW = sectionBell(viewMidY, sectionMap.about, 170);
+      const rawEduW = sectionBell(viewMidY, sectionMap.education, 170);
+      const rawEduProg = sectionProgress(viewMidY, sectionMap.education);
+      const rawSkillsW = sectionBell(viewMidY, sectionMap.skills, 200);
+      const rawExpW = sectionBell(viewMidY, sectionMap.experience, 170);
+      const rawServicesW = sectionBell(viewMidY, sectionMap.services, 190);
+      const rawSilkConnectW = clamp(Math.max(rawExpW * 0.85, rawServicesW), 0, 1);
+      const rawProjectsW = sectionBell(viewMidY, sectionMap.projects, 200);
+      const rawAchievementsW = sectionBell(viewMidY, sectionMap.achievements, 190);
+      const rawAchievementsProg = sectionProgress(viewMidY, sectionMap.achievements);
+      const rawContactW = Math.max(
         sectionBell(viewMidY, sectionMap.contact, 200),
         clamp((smoothScrollNorm - 0.88) / 0.12, 0, 1)
       );
 
+      sHeroW += (rawHeroW - sHeroW) * weightDamp;
+      sAboutW += (rawAboutW - sAboutW) * weightDamp;
+      sEduW += (rawEduW - sEduW) * weightDamp;
+      sEduProg += (rawEduProg - sEduProg) * weightDamp;
+      sSkillsW += (rawSkillsW - sSkillsW) * weightDamp;
+      sSilkConnectW += (rawSilkConnectW - sSilkConnectW) * weightDamp;
+      sProjectsW += (rawProjectsW - sProjectsW) * weightDamp;
+      sAchievementsW += (rawAchievementsW - sAchievementsW) * weightDamp;
+      sAchievementsProg += (rawAchievementsProg - sAchievementsProg) * weightDamp;
+      sContactW += (rawContactW - sContactW) * weightDamp;
+
+      const heroW = sHeroW;
+      const aboutW = sAboutW;
+      const eduW = sEduW;
+      const eduProg = sEduProg;
+      const skillsW = sSkillsW;
+      const silkConnectW = sSilkConnectW;
+      const projectsW = sProjectsW;
+      const achievementsW = sAchievementsW;
+      const achievementsProg = sAchievementsProg;
+      const contactW = sContactW;
+
       // ------------------------------------------------------------------
-      // 1. CANVAS LAYER: Volumetric Lighting, Liquid Silk, Crystal Dust, Light Wisps
+      // 1. SMOOTH PERIMETER-FRAMED ROSE POSITION & SCALE
+      // Keeps Crystal Rose clearly visible around open viewport areas without being hidden center-on behind cards
+      // ------------------------------------------------------------------
+      const targetPosX = isMobileViewport
+        ? 50
+        : 84 - aboutW * 68 - skillsW * 68 - projectsW * 68 + eduW * 2 + silkConnectW * 2 - contactW * 4 + smoothMouseX * 2.1;
+      const targetPosY = isMobileViewport
+        ? 44
+        : 27 + aboutW * 16 + eduW * 14 + skillsW * 20 + silkConnectW * 18 + projectsW * 21 + contactW * 24 + smoothMouseY * 1.8;
+      const flowerScaleBase = isMobileViewport ? 0.68 : 1.04;
+      const targetScale =
+        flowerScaleBase *
+        (0.92 +
+          heroW * 0.06 +
+          aboutW * 0.1 +
+          skillsW * 0.24 +
+          projectsW * 0.18 +
+          contactW * 0.22);
+
+      const flowerDamp = dampFactor(5.8, dtSec);
+      smoothFlowerX += (targetPosX - smoothFlowerX) * flowerDamp;
+      smoothFlowerY += (targetPosY - smoothFlowerY) * flowerDamp;
+      smoothFlowerScale += (targetScale - smoothFlowerScale) * flowerDamp;
+
+      const fPosX = clamp(smoothFlowerX, isMobileViewport ? 35 : 11, isMobileViewport ? 65 : 89);
+      const fPosY = clamp(smoothFlowerY, 20, 74);
+      const flowerScale = smoothFlowerScale;
+      const crystalScreenX = (fPosX / 100) * width;
+      const crystalScreenY = (fPosY / 100) * height;
+
+      // ------------------------------------------------------------------
+      // 1B. LIVING ROSE CLOSING / BUD PAUSE / BLOOMING STATE + CHAPTER TRANSITION BURSTS
+      // ------------------------------------------------------------------
+      if (isPressingRose) {
+        pressHoldElapsed += dtSec;
+      }
+
+      const wantsClosed = isPressingRose ? true : roseLockedClosed;
+      const CLOSE_DURATION = 0.62;
+      const BUD_PAUSE_DURATION = 0.14;
+      const OPEN_DURATION = 0.76;
+
+      if (wantsClosed) {
+        closeTimeline = Math.min(1, closeTimeline + dtSec / CLOSE_DURATION);
+        if (closeTimeline >= 1) {
+          if (!budCompleteEmitted) {
+            budCompleteEmitted = true;
+            emitCenterSparks(
+              crystalScreenX,
+              crystalScreenY,
+              compactMode ? 5 : 8,
+              0.62,
+              ['pearl', 'blush', 'lavender']
+            );
+          }
+          if (pendingReopenAfterClose && !isPressingRose) {
+            budHoldTimer += dtSec;
+            if (budHoldTimer >= BUD_PAUSE_DURATION) {
+              pendingReopenAfterClose = false;
+              triggerBloomRelease();
+            }
+          }
+        }
+      } else {
+        closeTimeline = Math.max(0, closeTimeline - dtSec / OPEN_DURATION);
+        if (closeTimeline < 0.95) budCompleteEmitted = false;
+      }
+
+      if (secondaryBurstTimer > 0) {
+        secondaryBurstTimer -= dtSec;
+        if (secondaryBurstTimer <= 0) {
+          secondaryBurstTimer = 0;
+          emitBloomPetalRing(compactMode ? 5 : 10, 'inner', Math.PI / (compactMode ? 5 : 10) + 0.18);
+          emitCenterSparks(
+            crystalScreenX,
+            crystalScreenY,
+            compactMode ? 5 : 9,
+            0.95,
+            ['blush', 'pearl', 'rose']
+          );
+        }
+      }
+
+      closeInner = easeInOutCubic(clamp(closeTimeline / 0.78, 0, 1));
+      closeOuter = easeInOutCubic(clamp((closeTimeline - 0.14) / 0.86, 0, 1));
+      const budGlowProgress = smoothstep(clamp((closeTimeline - 0.72) / 0.28, 0, 1));
+      bloomPulse = Math.max(0, bloomPulse - dtSec * 0.85);
+      hoverGlow += ((isHoveringRose && !wantsClosed ? 1 : 0) - hoverGlow) * dampFactor(7, dtSec);
+
+      // Detect chapter crossing bursts at key milestone transitions
+      let currentChapter = 'home';
+      const chapterCandidates: Array<[string, number]> = [
+        ['home', heroW],
+        ['about', aboutW],
+        ['education', eduW],
+        ['skills', skillsW],
+        ['services', silkConnectW],
+        ['projects', projectsW],
+        ['achievements', achievementsW],
+        ['contact', contactW],
+      ];
+      let maxW = 0.42;
+      for (const [id, w] of chapterCandidates) {
+        if (w > maxW) {
+          maxW = w;
+          currentChapter = id;
+        }
+      }
+      if (lastActiveChapter === null) {
+        lastActiveChapter = currentChapter;
+      } else if (
+        currentChapter !== lastActiveChapter &&
+        clock > 1.4 &&
+        clock - lastTransitionBurstClock >= 1.5
+      ) {
+        lastActiveChapter = currentChapter;
+        lastTransitionBurstClock = clock;
+        if (
+          currentChapter === 'about' ||
+          currentChapter === 'skills' ||
+          currentChapter === 'projects' ||
+          currentChapter === 'contact'
+        ) {
+          emitCenterSparks(
+            crystalScreenX,
+            crystalScreenY,
+            compactMode ? 4 : 6,
+            0.78,
+            ['lavender', 'blush', 'pearl']
+          );
+        }
+      }
+
+      lastCrystalX = crystalScreenX;
+      lastCrystalY = crystalScreenY;
+      lastRoseHitRadius = (isMobileViewport ? 118 : 154) * clamp(flowerScale, 0.72, 1.32);
+
+      // ------------------------------------------------------------------
+      // 2. CANVAS ATMOSPHERE: VOLUMETRIC LIGHT, RAYS, 3D SILK, FRAGMENTS & PETALS
       // ------------------------------------------------------------------
       ctx.clearRect(0, 0, width, height);
 
-      // Soft volumetric atmospheric focal lighting (multi-layered silk aurora)
-      const focalX =
-        width *
-        clamp(0.74 - aboutW * 0.22 - skillsW * 0.24 - contactW * 0.24 + smoothMouseX * 0.06, 0.2, 0.85);
-      const focalY =
-        height * clamp(0.34 + skillsW * 0.14 + contactW * 0.08 + smoothMouseY * 0.05, 0.2, 0.72);
-
-      const mainGlowR = compactMode ? 290 : 540;
-      const gMain = ctx.createRadialGradient(focalX, focalY, 0, focalX, focalY, mainGlowR);
-      const glowStrength = palette.glowAlpha * (0.9 + skillsW * 0.35 + contactW * 0.42);
-      gMain.addColorStop(0, `rgba(${palette.blushRgb}, ${(glowStrength * 0.88).toFixed(3)})`);
-      gMain.addColorStop(0.38, `rgba(${palette.roseRgb}, ${(glowStrength * 0.48).toFixed(3)})`);
-      gMain.addColorStop(0.72, `rgba(${palette.pearlRgb}, ${(glowStrength * 0.16).toFixed(3)})`);
+      const closeGlowDim =
+        1 - closeOuter * 0.18 + budGlowProgress * 0.22 + bloomPulse * 0.22 + hoverGlow * 0.1;
+      const mainGlowR = (compactMode ? 310 : 580) * clamp(flowerScale, 0.72, 1.35);
+      const gMain = ctx.createRadialGradient(crystalScreenX, crystalScreenY, 0, crystalScreenX, crystalScreenY, mainGlowR);
+      const glowStrength =
+        palette.glowAlpha * (0.86 + skillsW * 0.24 + contactW * 0.28) * closeGlowDim;
+      gMain.addColorStop(0, `rgba(${palette.blushRgb}, ${(glowStrength * 0.78).toFixed(3)})`);
+      gMain.addColorStop(0.38, `rgba(${palette.roseRgb}, ${(glowStrength * 0.44).toFixed(3)})`);
+      gMain.addColorStop(0.75, `rgba(${palette.pearlRgb}, ${(glowStrength * 0.14).toFixed(3)})`);
       gMain.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
       ctx.fillStyle = gMain;
       ctx.fillRect(0, 0, width, height);
 
-      const secX = width * (0.16 + projectsW * 0.22 - smoothMouseX * 0.03);
-      const secY = height * (0.72 - eduW * 0.22 - smoothMouseY * 0.03);
-      const gSec = ctx.createRadialGradient(secX, secY, 0, secX, secY, compactMode ? 240 : 440);
-      gSec.addColorStop(0, `rgba(${palette.pearlRgb}, ${(palette.glowAlpha * 0.58).toFixed(3)})`);
-      gSec.addColorStop(0.45, `rgba(${palette.roseRgb}, ${(palette.glowAlpha * 0.36).toFixed(3)})`);
+      // Final Contact luminous focal convergence halo
+      if (contactW > 0.08) {
+        const focalX = width * 0.5;
+        const focalY = height * 0.56;
+        const focalR = (compactMode ? 210 : 380) * (0.8 + contactW * 0.25);
+        const gContact = ctx.createRadialGradient(focalX, focalY, 0, focalX, focalY, focalR);
+        gContact.addColorStop(0, `rgba(${palette.lavenderRgb}, ${(contactW * 0.14).toFixed(3)})`);
+        gContact.addColorStop(0.42, `rgba(${palette.blushRgb}, ${(contactW * 0.11).toFixed(3)})`);
+        gContact.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
+        ctx.fillStyle = gContact;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      const secX = width * (0.18 + projectsW * 0.64 - smoothMouseX * 0.03);
+      const secY = height * (0.72 - eduW * 0.2 - smoothMouseY * 0.03);
+      const gSec = ctx.createRadialGradient(secX, secY, 0, secX, secY, compactMode ? 220 : 420);
+      gSec.addColorStop(0, `rgba(${palette.pearlRgb}, ${(palette.glowAlpha * 0.45).toFixed(3)})`);
+      gSec.addColorStop(0.5, `rgba(${palette.roseRgb}, ${(palette.glowAlpha * 0.26).toFixed(3)})`);
       gSec.addColorStop(1, `rgba(${palette.roseRgb}, 0)`);
       ctx.fillStyle = gSec;
       ctx.fillRect(0, 0, width, height);
 
-      // Flowing liquid silk ribbons in pearlescent pink & rose chrome
-      drawLiquidSilkRibbon(0.24, 34 + silkConnectW * 16, 2.2, 0.2, 22, heroW + silkConnectW * 0.6, 0.7);
+      // Soft diagonal light rays behind the crystal rose
+      drawVolumetricCrystalRays(crystalScreenX, crystalScreenY, flowerScale);
+
+      // Ambient fluid horizontal silk across viewport
+      drawLiquidSilkRibbon(0.28, 28 + silkConnectW * 14, 2.0, 0.2, 18, heroW + silkConnectW * 0.5, 0.6);
       if (!compactMode) {
-        drawLiquidSilkRibbon(
-          0.54,
-          42 + silkConnectW * 22,
-          2.6,
-          2.1,
-          28,
-          silkConnectW + contactW * 0.75,
-          1.0
-        );
-        drawLiquidSilkRibbon(0.81, 30 + contactW * 18, 1.9, 4.0, 18, contactW + achievementsW * 0.5, 0.6);
+        drawLiquidSilkRibbon(0.68, 34 + silkConnectW * 18, 2.3, 2.4, 22, silkConnectW + contactW * 0.65, 0.85);
       }
 
-      // Projects Chapter: subtle canvas radar azimuth arcs & aviation guide vectors
-      if (projectsW > 0.04) {
-        const px = width * 0.5;
-        const py = height * 0.48;
-        ctx.save();
-        ctx.strokeStyle = isLight
-          ? `rgba(166, 98, 122, ${(projectsW * 0.24).toFixed(3)})`
-          : `rgba(${palette.blushRgb}, ${(projectsW * 0.16).toFixed(3)})`;
-        ctx.lineWidth = isLight ? 1.15 : 1;
-        const sweepAngle = clock * 0.35;
-        const rBase = compactMode ? 140 : 250;
-        ctx.beginPath();
-        ctx.arc(px, py, rBase, sweepAngle, sweepAngle + 1.1);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(px, py, rBase * 1.35, -sweepAngle * 0.7, -sweepAngle * 0.7 + 0.9);
-        ctx.stroke();
-        ctx.restore();
-      }
+      // Sparse floating dust motes (+ Contact gentle convergence drift)
+      for (let i = 0; i < dustMotes.length; i += 1) {
+        const d = dustMotes[i];
+        d.phase += 0.02 * dtFactor(dtSec);
+        d.x += d.vx * dtFactor(dtSec);
+        d.y += (d.vy - smoothScrollNorm * 0.03) * dtFactor(dtSec);
 
-      // Micro-crystal dust fragments with gentle cursor gathering & dispersal
-      for (let i = 0; i < crystals.length; i += 1) {
-        const c = crystals[i];
-        c.phase += 0.022 * dtFactor(dtSec);
-        c.rot += c.rotVel * dtFactor(dtSec);
-        c.x += c.vx * dtFactor(dtSec);
-        c.y += (c.vy - smoothScrollNorm * 0.04) * dtFactor(dtSec);
+        if (contactW > 0.35) {
+          const focalX = width * 0.5;
+          const focalY = height * 0.56;
+          const dxc = focalX - d.x;
+          const dyc = focalY - d.y;
+          const distC = Math.hypot(dxc, dyc);
+          if (distC > 32 && distC < width * 0.45) {
+            const pull = contactW * 0.08 * d.depth;
+            d.x += (dxc / distC) * pull * dtFactor(dtSec);
+            d.y += (dyc / distC) * pull * dtFactor(dtSec);
+          }
+        }
 
-        if (c.cooldown > 0) c.cooldown = Math.max(0, c.cooldown - dtSec);
+        if (d.cooldown > 0) d.cooldown = Math.max(0, d.cooldown - dtSec);
 
         if (pointerActive && !compactMode) {
-          const dxm = pointerX - c.x;
-          const dym = pointerY - c.y;
+          const dxm = pointerX - d.x;
+          const dym = pointerY - d.y;
           const dist = Math.hypot(dxm, dym);
-          if (dist < 165 && c.cooldown <= 0) {
-            c.gather = Math.min(1, c.gather + dtSec * 1.8);
-            if (dist > 28) {
-              // Brief spiral gather toward the Royal Crystal Butterfly cursor
-              const pull = (1 - dist / 165) * 0.36 * c.depth;
-              const tx = -dym / Math.max(1, dist);
-              const ty = dxm / Math.max(1, dist);
-              c.x += ((dxm / dist) * pull + tx * pull * 0.55) * dtFactor(dtSec);
-              c.y += ((dym / dist) * pull + ty * pull * 0.55) * dtFactor(dtSec);
+          if (dist < 150 && d.cooldown <= 0) {
+            d.gather = Math.min(1, d.gather + dtSec * 1.5);
+            if (dist > 26) {
+              const pull = (1 - dist / 150) * 0.26 * d.depth;
+              d.x += (dxm / dist) * pull * dtFactor(dtSec);
+              d.y += (dym / dist) * pull * dtFactor(dtSec);
             } else {
-              // Briefly reaches cursor halo -> disperse gracefully outward
-              c.cooldown = 2.6;
-              c.gather = 0;
-              c.vx += (Math.random() - 0.5) * 0.65;
-              c.vy -= 0.25;
+              d.cooldown = 2.8;
+              d.gather = 0;
+              d.vx += (Math.random() - 0.5) * 0.45;
+              d.vy -= 0.18;
             }
           } else {
-            c.gather = Math.max(0, c.gather - dtSec * 1.4);
-            if (dist < 110 && c.cooldown > 0) {
-              // Soft dispersal push
-              const push = (1 - dist / 110) * 0.22;
-              c.x -= (dxm / Math.max(1, dist)) * push * dtFactor(dtSec);
-              c.y -= (dym / Math.max(1, dist)) * push * dtFactor(dtSec);
-            }
+            d.gather = Math.max(0, d.gather - dtSec * 1.2);
           }
         } else {
-          c.gather = Math.max(0, c.gather - dtSec);
+          d.gather = Math.max(0, d.gather - dtSec);
         }
 
-        // Damp velocities back toward serene ambient drift
-        c.vx *= 0.992;
-        if (Math.abs(c.vy) > 0.32) c.vy *= 0.985;
+        d.vx *= Math.exp(-0.48 * dtSec);
+        if (Math.abs(d.vy) > 0.25) d.vy *= Math.exp(-0.9 * dtSec);
 
-        if (c.x < -24) c.x = width + 24;
-        if (c.x > width + 24) c.x = -24;
-        if (c.y < -24) c.y = height + 24;
-        if (c.y > height + 24) c.y = -24;
+        if (d.x < -20) d.x = width + 20;
+        if (d.x > width + 20) d.x = -20;
+        if (d.y < -20) d.y = height + 20;
+        if (d.y > height + 20) d.y = -20;
 
-        const twinkle = 0.58 + 0.42 * Math.sin(c.phase) + c.gather * 0.28;
-        const rgb = isLight
-          ? c.tone === 'pearl'
-            ? '165, 31, 89'
-            : c.tone === 'blush'
-              ? '214, 51, 132'
-              : '194, 24, 91'
-          : c.tone === 'pearl'
+        const twinkle = 0.48 + 0.52 * Math.sin(d.phase) + d.gather * 0.24;
+        const rgb =
+          d.tone === 'pearl'
             ? palette.pearlRgb
-            : c.tone === 'blush'
+            : d.tone === 'blush'
               ? palette.blushRgb
               : palette.roseRgb;
-        const alpha = isLight
-          ? clamp((0.62 + c.depth * 0.34) * twinkle, 0.56, 0.96)
-          : clamp((0.26 + c.depth * 0.44) * twinkle * palette.particleScale, 0, 0.88);
+        const alpha = clamp((0.28 + d.depth * 0.42) * twinkle, 0.12, isLight ? 0.66 : 0.72);
 
-        // Draw crisp tiny faceted diamond crystal prism + occasional 4-point star glint
-        ctx.save();
-        ctx.translate(c.x, c.y);
-        ctx.rotate(c.rot);
+        const gDot = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.size * 2.5);
+        gDot.addColorStop(0, `rgba(${rgb}, ${alpha.toFixed(3)})`);
+        gDot.addColorStop(0.5, `rgba(${rgb}, ${(alpha * 0.4).toFixed(3)})`);
+        gDot.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = gDot;
         ctx.beginPath();
-        ctx.moveTo(0, -c.size);
-        ctx.lineTo(c.size * 0.68, 0);
-        ctx.lineTo(0, c.size);
-        ctx.lineTo(-c.size * 0.68, 0);
-        ctx.closePath();
-        ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+        ctx.arc(d.x, d.y, d.size * 2.5, 0, Math.PI * 2);
         ctx.fill();
-        if (isLight) {
-          // Defined deep-rose gemstone bevel + brighter pink reflective facet + glossy highlight
-          ctx.strokeStyle = `rgba(112, 13, 59, ${(alpha * 0.92).toFixed(3)})`;
-          ctx.lineWidth = 0.9;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(0, -c.size * 0.88);
-          ctx.lineTo(c.size * 0.46, -c.size * 0.04);
-          ctx.lineTo(0, c.size * 0.08);
-          ctx.lineTo(-c.size * 0.46, -c.size * 0.04);
-          ctx.closePath();
-          ctx.fillStyle = `rgba(255, 133, 184, ${(alpha * 0.78).toFixed(3)})`;
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.moveTo(0, -c.size * 0.76);
-          ctx.lineTo(-c.size * 0.24, -c.size * 0.16);
-          ctx.lineTo(0, -c.size * 0.22);
-          ctx.closePath();
-          ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.72).toFixed(3)})`;
-          ctx.fill();
-        }
-        if (c.tone === 'pearl' && twinkle > 0.92 && !compactMode) {
-          const ray = c.size * 2.1;
-          ctx.beginPath();
-          ctx.moveTo(-ray, 0);
-          ctx.lineTo(ray, 0);
-          ctx.moveTo(0, -ray);
-          ctx.lineTo(0, ray);
-          ctx.strokeStyle = isLight
-            ? `rgba(214, 51, 132, ${(alpha * 0.78).toFixed(3)})`
-            : `rgba(${palette.pearlRgb}, ${(alpha * 0.7).toFixed(3)})`;
-          ctx.lineWidth = 0.75;
-          ctx.stroke();
-        }
-        ctx.restore();
       }
 
-      // Occasional delicate light-based butterfly wisps
-      for (let i = 0; i < wisps.length; i += 1) {
-        const w = wisps[i];
-        if (!w.active) {
-          w.cooldown -= dtSec;
-          if (w.cooldown <= 0) {
-            resetWisp(w, i);
+      // 3D orbital translucent crystal gem fragments circling the rose
+      const focalFrag = 540;
+      for (let i = 0; i < crystalFragments.length; i += 1) {
+        const f = crystalFragments[i];
+        f.angle += f.speed * dtSec;
+        f.rot += f.rotVel * dtSec;
+        f.phase += dtSec * 1.3;
+
+        const rx = f.orbitRx * flowerScale;
+        const ry = f.orbitRy * flowerScale;
+        const lx = Math.cos(f.angle) * rx;
+        const ly = Math.sin(f.angle) * ry;
+        const lz = Math.sin(f.angle + f.inclination) * (rx * 0.42);
+        const cosT = Math.cos(f.tilt);
+        const sinT = Math.sin(f.tilt);
+        const pScale = focalFrag / Math.max(220, focalFrag - lz);
+
+        const fx = crystalScreenX + (lx * cosT - ly * sinT) * pScale;
+        const fy = crystalScreenY + (lx * sinT + ly * cosT) * pScale;
+        const depthAlpha = clamp(0.46 + (lz / Math.max(1, rx * 0.42)) * 0.36, 0.28, 0.95);
+
+        drawOrbitalCrystalFragment(
+          fx,
+          fy,
+          f.rot,
+          f.size * pScale * clamp(flowerScale, 0.74, 1.18),
+          depthAlpha,
+          f.tone,
+          f.phase
+        );
+      }
+
+      // Dynamic scroll-progress petal density (controlled cap, mobile optimized)
+      const targetActiveCount = compactMode
+        ? Math.round(lerp(4, maxAmbientPetals, smoothScrollNorm * 0.8 + contactW * 0.2))
+        : Math.round(
+            lerp(
+              6,
+              maxAmbientPetals,
+              clamp(smoothScrollNorm * 0.65 + (skillsW + projectsW + contactW) * 0.2, 0, 1)
+            )
+          );
+
+      // Update & render ambient petals + bloom wave petals
+      const updateAndDrawPetalList = (list: RosePetal[], removeOnEnd: boolean) => {
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+          const p = list[i];
+          if (!p.active) continue;
+
+          p.life += dtSec / p.duration;
+          const outOfBounds = p.y > height + 44 || p.x < -64 || p.x > width + 64;
+
+          if (p.life >= 1 || outOfBounds) {
+            if (removeOnEnd) {
+              list.splice(i, 1);
+              continue;
+            }
+            if (i < targetActiveCount) {
+              spawnPetalFromCrystal(p, crystalScreenX, crystalScreenY, 0);
+            } else {
+              p.active = false;
+              continue;
+            }
           }
+
+          // Some fading petals dissolve gracefully into tiny luminous particles
+          if (p.dissolvesToDust && !p.dissolvedEmitted && p.life >= 0.74) {
+            p.dissolvedEmitted = true;
+            emitCenterSparks(p.x, p.y, compactMode ? 2 : 3, 0.42, ['pearl', 'blush']);
+          }
+
+          const sway =
+            Math.sin(clock * p.swayFreqA + p.swayPhaseA) * p.swayAmp +
+            Math.cos(clock * p.swayFreqB + p.swayPhaseB) * (p.swayAmp * 0.55);
+          const curve = Math.sin(p.life * Math.PI * 2 * p.curveFreq + p.curvePhase) * p.curveAmp;
+
+          // Subtle convergence steer toward luminous focal point during Contact section
+          let convergeVx = 0;
+          let convergeVy = 0;
+          if (!p.isBloomBurst && contactW > 0.35) {
+            const focalX = width * 0.5;
+            const focalY = height * 0.56;
+            const dx = focalX - p.x;
+            const dy = focalY - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 34) {
+              const pull = contactW * 0.14 * p.depth;
+              convergeVx = (dx / dist) * pull;
+              convergeVy = (dy / dist) * pull;
+            }
+          }
+
+          if (p.isBloomBurst) {
+            const dragRate = p.life < 0.25 ? 0.68 : 0.42;
+            p.vx *= Math.exp(-dragRate * dtSec);
+            p.vy = p.vy * Math.exp(-dragRate * dtSec) + 0.12 * dtSec;
+          }
+
+          p.x += (p.vx + sway * 0.52 + curve * 0.4 + convergeVx) * dtFactor(dtSec);
+          p.y +=
+            (p.vy -
+              smoothScrollNorm * 0.02 +
+              Math.sin(clock * 0.45 + p.swayPhaseB) * 0.05 +
+              convergeVy) *
+            dtFactor(dtSec);
+          p.rot += p.rotVel * dtFactor(dtSec);
+          p.flutterPhase += p.flutterSpeed * dtSec;
+
+          const fadeIn = clamp(p.life / (p.isBloomBurst ? 0.06 : 0.16), 0, 1);
+          const fadeOut = clamp((1 - p.life) / (p.dissolvesToDust ? 0.34 : 0.25), 0, 1);
+          const depthOpacity = p.isBloomBurst ? 0.52 + p.depth * 0.44 : 0.38 + p.depth * 0.48;
+          const alpha = fadeIn * fadeOut * depthOpacity * (isLight ? 0.98 : 0.94);
+          drawRosePetal(p, alpha);
+        }
+      };
+
+      // Reactivate dormant ambient slots if scroll density increases
+      for (let i = 0; i < petals.length; i += 1) {
+        if (i < targetActiveCount && !petals[i].active) {
+          spawnPetalFromCrystal(petals[i], crystalScreenX, crystalScreenY, 0);
+        }
+      }
+
+      updateAndDrawPetalList(petals, false);
+      updateAndDrawPetalList(bloomPetals, true);
+
+      // Update & render glowing center / dissolution / transition particles
+      for (let i = centerParticles.length - 1; i >= 0; i -= 1) {
+        const pt = centerParticles[i];
+        pt.life += dtSec / pt.duration;
+        if (pt.life >= 1) {
+          centerParticles.splice(i, 1);
           continue;
         }
-        w.progress += dtSec / w.duration;
-        w.flapPhase += dtSec * 6.5;
-        if (w.progress >= 1) {
-          w.active = false;
-          w.cooldown = 6 + Math.random() * 6;
-          continue;
-        }
-        const u = w.progress;
-        const inv = 1 - u;
-        const bx = inv * inv * w.startX + 2 * inv * u * w.ctrlX + u * u * w.endX;
-        const by = inv * inv * w.startY + 2 * inv * u * w.ctrlY + u * u * w.endY;
-        const dx = 2 * inv * (w.ctrlX - w.startX) + 2 * u * (w.endX - w.ctrlX);
-        const dy = 2 * inv * (w.ctrlY - w.startY) + 2 * u * (w.endY - w.ctrlY);
-        const heading = Math.atan2(dy, dx);
-        const fade = Math.sin(u * Math.PI);
-        drawLightButterfly(bx, by, heading, w.scale, w.flapPhase, fade * (isLight ? 0.58 : 0.55));
+        pt.vx *= Math.exp(-pt.drag * dtSec);
+        pt.vy *= Math.exp(-pt.drag * dtSec);
+        pt.x += pt.vx * dtFactor(dtSec);
+        pt.y += pt.vy * dtFactor(dtSec);
+
+        const fade = Math.sin(pt.life * Math.PI);
+        const rgb =
+          pt.tone === 'pearl'
+            ? palette.pearlRgb
+            : pt.tone === 'lavender'
+              ? palette.lavenderRgb
+              : pt.tone === 'blush'
+                ? palette.blushRgb
+                : palette.roseRgb;
+        const alpha = clamp(fade * 0.88, 0, 0.92);
+        const r = pt.size * (0.75 + fade * 0.65);
+
+        const grad = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, r * 2.4);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.9).toFixed(3)})`);
+        grad.addColorStop(0.35, `rgba(${rgb}, ${alpha.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // ------------------------------------------------------------------
-      // 2. SIGNATURE CENTERPIECE: EVOLVING 3D CRYSTAL FLOWER
+      // 3. SIGNATURE CENTERPIECE: THE EVOLVING 3D CRYSTAL ROSE
+      // Decoupled transform hierarchy: Position -> Scale -> Mouse 3D Tilt -> Clockwise Spin -> Petal Hinges
       // ------------------------------------------------------------------
-      // Interpolate flower viewport coordinates cleanly across the 8 portfolio stages
-      // Never overlaps hero text/portrait negatively — stays framed harmoniously behind/beside content
-      const fPosX = isMobileViewport
-        ? 50
-        : 85 - aboutW * 32 - skillsW * 34 - projectsW * 8 - contactW * 34 + smoothMouseX * 2.2;
-      const fPosY = isMobileViewport
-        ? 46
-        : 24 + aboutW * 24 + skillsW * 24 + silkConnectW * 12 + projectsW * 22 + contactW * 28 + smoothMouseY * 2;
-
-      const flowerScaleBase = isMobileViewport ? 0.68 : 1;
-      const flowerScale =
-        flowerScaleBase *
-        (0.86 +
-          heroW * 0.04 +
-          aboutW * 0.14 +
-          skillsW * 0.36 +
-          projectsW * 0.16 +
-          contactW * 0.38);
       const flowerOpacity = isLight
-        ? clamp(0.86 + skillsW * 0.08 + contactW * 0.08 - heroW * 0.02 - eduW * 0.02, 0.84, 0.98)
-        : clamp(0.68 + skillsW * 0.24 + contactW * 0.24 - heroW * 0.18 - eduW * 0.18, 0.42, 0.92);
+        ? clamp(0.92 + skillsW * 0.04 + contactW * 0.04, 0.88, 0.99)
+        : clamp(0.84 + skillsW * 0.1 + contactW * 0.1 - heroW * 0.04, 0.78, 0.97);
 
       if (flowerPosRef.current) {
-        flowerPosRef.current.style.transform = `translate3d(calc(${fPosX.toFixed(2)}vw - 50%), calc(${fPosY.toFixed(2)}vh - 50%), 0) scale(${flowerScale.toFixed(3)})`;
+        flowerPosRef.current.style.transform = `translate3d(calc(${fPosX.toFixed(2)}vw - 50%), calc(${fPosY.toFixed(2)}vh - 50%), 0)`;
         flowerPosRef.current.style.opacity = flowerOpacity.toFixed(3);
       }
 
-      if (flowerStageRef.current) {
-        const tiltX = 18 - skillsW * 12 - projectsW * 14 - contactW * 8 + smoothMouseY * -8;
-        const tiltY = -10 + smoothMouseX * 12 + Math.sin(clock * 0.35) * 6;
-        const spinZ = clock * 4.2 + smoothScrollNorm * 95;
-        flowerStageRef.current.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) rotateZ(${spinZ.toFixed(2)}deg)`;
+      if (flowerScaleRef.current) {
+        const interactiveScale =
+          flowerScale * (1 - closeOuter * 0.06 + bloomPulse * 0.06 + hoverGlow * 0.025);
+        flowerScaleRef.current.style.transform = `scale(${interactiveScale.toFixed(3)})`;
       }
 
-      // Slow organic opening/closing breath + scroll-driven bloom aperture
-      const breath = Math.sin(clock * 0.72) * 5.5;
-      const bloomAperture = clamp(
-        52 + breath - skillsW * 20 - projectsW * 16 - contactW * 28,
-        12,
-        66
-      );
-      const petalSpread = 1 + skillsW * 0.35 + contactW * 0.25;
+      if (flowerMouseTiltRef.current) {
+        const tiltX = 18 - skillsW * 11 - projectsW * 13 - contactW * 8 + smoothMouseY * -8.5;
+        const tiltY = -9 + smoothMouseX * 12.5 + Math.sin(clock * 0.3) * 5;
+        flowerMouseTiltRef.current.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
+      }
+
+      // Clockwise slow rotation (+clock)
+      if (flowerStageRef.current) {
+        const spinZ = clock * 3.6 + smoothScrollNorm * 88 - closeOuter * 10 + bloomPulse * 8;
+        flowerStageRef.current.style.transform = `rotateZ(${spinZ.toFixed(2)}deg)`;
+      }
+
+      // Individual staggered organic petal folding FORWARD (+Z toward camera) into a completely closed crystal bud
+      // In CSS 3D (petal extends along -Y from base 50% 100%): z_tip = -L * sin(rotateX),
+      // so negative rotateX beyond -90deg folds petal tips FORWARD and INWARD across the bud apex.
+      const baseBreath = Math.sin(clock * 0.56) * 5.4;
+      const sectionExpansion = skillsW * 16 + projectsW * 13 + contactW * 20;
+      const openOuterAperture = clamp(48 + baseBreath - sectionExpansion * 0.72 - bloomPulse * 14, 10, 62);
+      const openOuterSpread = 1 + skillsW * 0.32 + projectsW * 0.18 + contactW * 0.24 + bloomPulse * 0.18;
 
       for (let i = 0; i < OUTER_PETAL_ANGLES.length; i += 1) {
         const el = outerPetalRefs.current[i];
         if (!el) continue;
-        const ang = OUTER_PETAL_ANGLES[i];
-        const perPetalBreath = Math.sin(clock * 0.72 + i * 0.45) * 2.5;
-        const tilt = bloomAperture + perPetalBreath;
-        el.style.transform = `rotateZ(${ang}deg) translateY(${(-20 * petalSpread).toFixed(1)}px) rotateX(${tilt.toFixed(2)}deg)`;
+        const pPhase = clock * 0.58 + i * 0.78;
+        const staggerStart = 0.14 + (i / OUTER_PETAL_ANGLES.length) * 0.14;
+        const petalClose = easeInOutCubic(clamp((closeTimeline - staggerStart) / 0.72, 0, 1));
+        const waveMod = 1 - petalClose;
+        const isInnerOuterLayer = i % 2 === 0;
+        const targetTilt = isInnerOuterLayer ? -100.3 : -100.5;
+        const targetRadialY = isInnerOuterLayer ? -21.0 : -22.5;
+        const targetZ = isInnerOuterLayer ? 6.5 : 4.5;
+        const tilt =
+          lerp(openOuterAperture, targetTilt, petalClose) +
+          (Math.sin(pPhase) * 3.6 + Math.cos(clock * 0.34 - i * 0.5) * 1.4) * waveMod;
+        const zDepth = lerp(Math.sin(pPhase + 0.6) * 4.5, targetZ, petalClose);
+        const featherY = Math.cos(pPhase) * 3.4 * waveMod + petalClose * 7.5;
+        const yRadial =
+          lerp(-21 * openOuterSpread, targetRadialY, petalClose) -
+          Math.sin(pPhase) * 2.4 * waveMod;
+        const pScale = 1 - petalClose * (isInnerOuterLayer ? 0.08 : 0.07) + bloomPulse * 0.04 * waveMod;
+        el.style.transform = `translate3d(0, ${yRadial.toFixed(1)}px, ${zDepth.toFixed(1)}px) rotateX(${tilt.toFixed(2)}deg) rotateY(${featherY.toFixed(2)}deg) scale(${pScale.toFixed(3)})`;
       }
 
-      const innerTilt = Math.max(10, bloomAperture * 0.74 + 14);
+      const openInnerAperture = clamp(32 + baseBreath * 0.72 - sectionExpansion * 0.5 - bloomPulse * 11, 8, 48);
+      const openInnerSpread = 1 + (openOuterSpread - 1) * 0.85;
       for (let i = 0; i < INNER_PETAL_ANGLES.length; i += 1) {
         const el = innerPetalRefs.current[i];
         if (!el) continue;
-        const ang = INNER_PETAL_ANGLES[i];
-        el.style.transform = `rotateZ(${ang}deg) translateY(${(-14 * petalSpread).toFixed(1)}px) rotateX(${innerTilt.toFixed(2)}deg) translateZ(10px)`;
+        const pPhase = clock * 0.64 + i * 1.04 + 0.8;
+        const staggerStart = (i / INNER_PETAL_ANGLES.length) * 0.12;
+        const petalClose = easeInOutCubic(clamp((closeTimeline - staggerStart) / 0.68, 0, 1));
+        const waveMod = 1 - petalClose;
+        const isDeepInnerLayer = i % 2 === 0;
+        const targetTilt = isDeepInnerLayer ? -100.0 : -100.4;
+        const targetRadialY = isDeepInnerLayer ? -13.5 : -14.5;
+        const targetZ = isDeepInnerLayer ? 7.5 : 6.0;
+        const tilt = lerp(openInnerAperture, targetTilt, petalClose) + Math.sin(pPhase) * 2.9 * waveMod;
+        const zDepth = lerp(11 + Math.cos(pPhase) * 3.6, targetZ, petalClose);
+        const featherY = Math.sin(pPhase) * 2.8 * waveMod - petalClose * 8.5;
+        const yRadial =
+          lerp(-14.5 * openInnerSpread, targetRadialY, petalClose) -
+          Math.sin(pPhase) * 1.6 * waveMod;
+        const pScale = 1 - petalClose * 0.12 + bloomPulse * 0.045 * waveMod;
+        el.style.transform = `translate3d(0, ${yRadial.toFixed(1)}px, ${zDepth.toFixed(1)}px) rotateX(${tilt.toFixed(2)}deg) rotateY(${featherY.toFixed(2)}deg) scale(${pScale.toFixed(3)})`;
       }
 
-      if (flowerRingARef.current) {
-        flowerRingARef.current.style.transform = `rotateX(70deg) rotateY(14deg) rotateZ(${(clock * 14).toFixed(1)}deg)`;
-      }
-      if (flowerRingBRef.current) {
-        flowerRingBRef.current.style.transform = `rotateX(64deg) rotateY(-22deg) rotateZ(${(-clock * 10).toFixed(1)}deg)`;
-      }
+      // Counter-rotating jewel heart (tucks inside closed bud)
       if (flowerCoreRef.current) {
-        const coreScale = 0.94 + Math.sin(clock * 1.4) * 0.08 + contactW * 0.22 + skillsW * 0.14;
-        flowerCoreRef.current.style.transform = `translateZ(30px) scale(${coreScale.toFixed(3)}) rotateZ(${(clock * 18).toFixed(1)}deg)`;
+        const coreScale =
+          (0.96 + Math.sin(clock * 1.25) * 0.08 + contactW * 0.18 + skillsW * 0.14) *
+          (1 - closeInner * 0.34 + bloomPulse * 0.18);
+        const coreZ = 30 - closeInner * 18 + bloomPulse * 5;
+        flowerCoreRef.current.style.opacity = clamp(1 - closeInner * 0.54 + bloomPulse * 0.16, 0.4, 1).toFixed(2);
+        flowerCoreRef.current.style.transform = `translateZ(${coreZ.toFixed(1)}px) scale(${coreScale.toFixed(3)}) rotateZ(${(-clock * 14).toFixed(1)}deg)`;
       }
+
+      // Breathing ambient rose halo & subtle luminous glow as the rose reaches full bud closure or blooms open
       if (flowerAuraRef.current) {
-        const auraOp = clamp(0.45 + skillsW * 0.3 + contactW * 0.45, 0.3, 0.95);
+        const auraOp = clamp(
+          (0.5 + Math.sin(clock * 0.42) * 0.08 + skillsW * 0.2 + contactW * 0.24) *
+            (1 - closeOuter * 0.16 + budGlowProgress * 0.28 + bloomPulse * 0.28 + hoverGlow * 0.12),
+          0.3,
+          0.98
+        );
+        const auraScale =
+          (0.98 + Math.sin(clock * 0.42) * 0.045) *
+          (1 - closeOuter * 0.15 + budGlowProgress * 0.07 + bloomPulse * 0.18);
         flowerAuraRef.current.style.opacity = auraOp.toFixed(2);
+        flowerAuraRef.current.style.transform = `scale(${auraScale.toFixed(3)})`;
       }
-
-      // Metamorphosis 1: Skills -> Giant Crystal Flower transforms into Neural Network
-      if (flowerNeuralRef.current) {
-        flowerNeuralRef.current.style.opacity = clamp(skillsW * 1.15, 0, 0.95).toFixed(2);
+      if (flowerInnerGlowRef.current) {
+        const innerGlowOp = clamp(
+          (0.66 + Math.sin(clock * 0.58 + 0.9) * 0.16 + contactW * 0.18) *
+            (1 - closeInner * 0.32 + budGlowProgress * 0.36 + bloomPulse * 0.34 + hoverGlow * 0.1),
+          0.28,
+          1
+        );
+        const innerGlowScale =
+          (0.96 + Math.sin(clock * 0.52) * 0.07) *
+          (1 - closeInner * 0.2 + budGlowProgress * 0.12 + bloomPulse * 0.22);
+        const innerGlowZ = 16 + budGlowProgress * 22 + bloomPulse * 8;
+        flowerInnerGlowRef.current.style.opacity = innerGlowOp.toFixed(2);
+        flowerInnerGlowRef.current.style.transform = `translateZ(${innerGlowZ.toFixed(1)}px) scale(${innerGlowScale.toFixed(3)})`;
       }
-
-      // Metamorphosis 2: Projects -> Holographic Intelligence Gallery Radar Rings
-      if (flowerRadarRef.current) {
-        flowerRadarRef.current.style.opacity = clamp(projectsW * 1.15, 0, 0.95).toFixed(2);
-        flowerRadarRef.current.style.transform = `rotate(${(-clock * 8).toFixed(1)}deg)`;
+      if (flowerShimmerRef.current) {
+        const shimmerAngle = (clock * 10) % 360;
+        const shimmerOp =
+          (0.36 + 0.18 * Math.sin(clock * 0.48)) *
+          (1 - closeOuter * 0.28 + budGlowProgress * 0.24 + bloomPulse * 0.28);
+        const shimmerZ = 34 - closeInner * 18 + budGlowProgress * 12;
+        flowerShimmerRef.current.style.opacity = clamp(shimmerOp, 0.18, 0.85).toFixed(2);
+        flowerShimmerRef.current.style.transform = `translateZ(${shimmerZ.toFixed(1)}px) rotate(${shimmerAngle.toFixed(1)}deg)`;
       }
 
       // ------------------------------------------------------------------
-      // 3. CHAPTER-SPECIFIC 3D TRANSFORMATIONS
+      // 4. SECTION ARCHITECTURAL OVERLAYS & RESTRAINED SIDE CRYSTAL PRISMS
       // ------------------------------------------------------------------
-
-      // ABOUT: Layered 3D transparent crystal portal opening
       if (aboutPortalRef.current) {
-        aboutPortalRef.current.style.opacity = aboutW.toFixed(2);
+        aboutPortalRef.current.style.opacity = (aboutW * 0.85).toFixed(2);
         if (aboutW > 0.02) {
-          aboutPortalRef.current.style.transform = `translate3d(${(smoothMouseX * -14).toFixed(1)}px, ${(smoothMouseY * -10).toFixed(1)}px, 0) scale(${(0.84 + aboutW * 0.24).toFixed(3)})`;
+          aboutPortalRef.current.style.transform = `translate3d(${(smoothMouseX * -12).toFixed(1)}px, ${(smoothMouseY * -8).toFixed(1)}px, 0) scale(${(0.86 + aboutW * 0.2).toFixed(3)})`;
           for (let i = 0; i < 3; i += 1) {
             const layer = portalLayerRefs.current[i];
             if (!layer) continue;
-            const rot = clock * (i % 2 === 0 ? 5 : -6) + aboutW * (i + 1) * 18;
-            const z = i * 32 * aboutW;
+            const rot = clock * (i % 2 === 0 ? 4.2 : -5.2) + aboutW * (i + 1) * 16;
+            const z = i * 28 * aboutW;
             layer.style.transform = `translateZ(${z.toFixed(1)}px) rotateZ(${rot.toFixed(1)}deg) scale(${(1 - i * 0.16 + aboutW * 0.08).toFixed(3)})`;
           }
         }
       }
 
-      // EDUCATION: Illuminated vertical crystal timeline fragments
       if (eduTimelineRef.current) {
         eduTimelineRef.current.style.opacity = eduW.toFixed(2);
         if (eduW > 0.02) {
           for (let i = 0; i < 4; i += 1) {
             const shard = eduShardRefs.current[i];
             if (!shard) continue;
-            const lit = clamp(eduProg * 4.2 - i * 0.72, isLight ? 0.56 : 0.18, 1);
-            const driftY = Math.sin(clock * 1.1 + i * 1.2) * 5;
+            const lit = clamp(eduProg * 4.2 - i * 0.72, isLight ? 0.56 : 0.22, 1);
+            const driftY = Math.sin(clock * 1.0 + i * 1.2) * 4.5;
             shard.style.opacity = lit.toFixed(2);
-            shard.style.transform = `translate3d(0, ${driftY.toFixed(1)}px, ${(lit * 24).toFixed(1)}px) scale(${(0.86 + lit * 0.22).toFixed(2)}) rotateY(${(smoothMouseX * 12).toFixed(1)}deg)`;
+            shard.style.transform = `translate3d(0, ${driftY.toFixed(1)}px, ${(lit * 22).toFixed(1)}px) scale(${(0.86 + lit * 0.2).toFixed(2)}) rotateY(${(smoothMouseX * 10).toFixed(1)}deg)`;
           }
         }
       }
 
-      // TRAINING & SERVICES: Connected silk path energy overlay
       if (servicesRibbonsRef.current) {
-        servicesRibbonsRef.current.style.opacity = clamp(silkConnectW * 0.92, 0, 0.92).toFixed(2);
+        servicesRibbonsRef.current.style.opacity = clamp(silkConnectW * 0.82, 0, 0.82).toFixed(2);
         if (silkConnectW > 0.02) {
-          servicesRibbonsRef.current.style.transform = `translate3d(${(smoothMouseX * 10).toFixed(1)}px, ${((0.5 - silkConnectW) * 18).toFixed(1)}px, 0)`;
+          servicesRibbonsRef.current.style.transform = `translate3d(${(smoothMouseX * 9).toFixed(1)}px, ${((0.5 - silkConnectW) * 16).toFixed(1)}px, 0)`;
         }
       }
 
-      // PROJECTS: Holographic gallery flight rings & technical geometry
       if (projectsGalleryRef.current) {
-        projectsGalleryRef.current.style.opacity = clamp(projectsW * 0.92, 0, 0.92).toFixed(2);
+        projectsGalleryRef.current.style.opacity = clamp(projectsW * 0.82, 0, 0.82).toFixed(2);
         if (projectsW > 0.02) {
-          projectsGalleryRef.current.style.transform = `translate3d(${(smoothMouseX * -12).toFixed(1)}px, ${(smoothMouseY * -10).toFixed(1)}px, 0)`;
+          projectsGalleryRef.current.style.transform = `translate3d(${(smoothMouseX * -10).toFixed(1)}px, ${(smoothMouseY * -8).toFixed(1)}px, 0)`;
         }
       }
 
-      // ACHIEVEMENTS: Progressive illumination of 4 crystal milestone jewels
       if (achievementsArcRef.current) {
         achievementsArcRef.current.style.opacity = achievementsW.toFixed(2);
         if (achievementsW > 0.02) {
           for (let i = 0; i < 4; i += 1) {
             const mEl = milestoneCrystalRefs.current[i];
             if (!mEl) continue;
-            const lit = clamp(achievementsProg * 3.8 - i * 0.65, isLight ? 0.56 : 0.22, 1);
-            const bob = Math.sin(clock * 1.2 + i) * 5;
+            const lit = clamp(achievementsProg * 3.8 - i * 0.65, isLight ? 0.56 : 0.24, 1);
+            const bob = Math.sin(clock * 1.1 + i) * 4.5;
             mEl.style.opacity = lit.toFixed(2);
-            mEl.style.transform = `translate3d(0, ${bob.toFixed(1)}px, 0) scale(${(0.85 + lit * 0.25).toFixed(2)})`;
+            mEl.style.transform = `translate3d(0, ${bob.toFixed(1)}px, 0) scale(${(0.86 + lit * 0.22).toFixed(2)})`;
           }
         }
       }
 
-      // CONTACT: Illuminated approach paths leading toward Contact cards
       if (contactPathsRef.current) {
-        contactPathsRef.current.style.opacity = clamp(contactW * 1.05, 0, 0.96).toFixed(2);
+        contactPathsRef.current.style.opacity = clamp(contactW * 0.92, 0, 0.92).toFixed(2);
         if (contactW > 0.02) {
-          contactPathsRef.current.style.transform = `translate3d(0, ${((1 - contactW) * 26).toFixed(1)}px, 0)`;
+          contactPathsRef.current.style.transform = `translate3d(0, ${((1 - contactW) * 24).toFixed(1)}px, 0)`;
         }
       }
 
-      // ------------------------------------------------------------------
-      // 4. FLOATING REFRACTIVE GLASS SPHERES & ROSE-QUARTZ CRYSTAL SHARDS
-      // ------------------------------------------------------------------
-      const sphereConfigs = [
-        { baseX: 11, baseY: 22, mx: -24, my: -18, scrollY: -95, freq: 0.55 },
-        { baseX: 88, baseY: 66, mx: 28, my: 22, scrollY: 85, freq: 0.45 },
-        { baseX: 18, baseY: 78, mx: -16, my: 14, scrollY: -65, freq: 0.62 },
-      ];
-      for (let i = 0; i < sphereConfigs.length; i += 1) {
-        const el = sphereRefs.current[i];
-        if (!el) continue;
-        const cfg = sphereConfigs[i];
-        const floatY = Math.sin(clock * cfg.freq + i * 2.1) * 10;
-        const floatX = Math.cos(clock * cfg.freq * 0.7 + i) * 7;
-        const tx = smoothMouseX * cfg.mx + floatX;
-        const ty = smoothMouseY * cfg.my + floatY + (smoothScrollNorm - 0.5) * cfg.scrollY;
-        el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-      }
-
       const shardConfigs = [
-        { mx: 18, my: -14, scrollY: -120, rotBase: -18, freq: 0.68 },
-        { mx: -22, my: 16, scrollY: 95, rotBase: 24, freq: 0.52 },
-        { mx: 14, my: 18, scrollY: -80, rotBase: -32, freq: 0.6 },
-        { mx: -16, my: -12, scrollY: 110, rotBase: 14, freq: 0.48 },
+        { mx: 15, my: -12, scrollY: -95, rotBase: -18, freq: 0.56 },
+        { mx: -18, my: 14, scrollY: 82, rotBase: 24, freq: 0.44 },
+        { mx: 12, my: 14, scrollY: -70, rotBase: -28, freq: 0.5 },
+        { mx: -14, my: -10, scrollY: 92, rotBase: 14, freq: 0.4 },
       ];
       for (let i = 0; i < shardConfigs.length; i += 1) {
         const el = shardRefs.current[i];
         if (!el) continue;
         const cfg = shardConfigs[i];
-        const fy = Math.sin(clock * cfg.freq + i * 1.7) * 11;
-        const rotZ = cfg.rotBase + Math.sin(clock * 0.4 + i) * 6 + smoothScrollNorm * (i % 2 === 0 ? 22 : -22);
-        const rotY = smoothMouseX * 14 + Math.cos(clock * 0.5 + i) * 10;
+        const fy = Math.sin(clock * cfg.freq + i * 1.7) * 9;
+        const rotZ = cfg.rotBase + Math.sin(clock * 0.34 + i) * 5 + smoothScrollNorm * (i % 2 === 0 ? 18 : -18);
+        const rotY = smoothMouseX * 12 + Math.cos(clock * 0.42 + i) * 8;
         const tx = smoothMouseX * cfg.mx;
         const ty = smoothMouseY * cfg.my + fy + (smoothScrollNorm - 0.5) * cfg.scrollY;
         el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotateZ(${rotZ.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
@@ -914,20 +1678,35 @@ export function RoyalEnchantedUniverse() {
       rafId = window.requestAnimationFrame(frame);
     };
 
-    const dtFactor = (dtSec: number) => dtSec * 60;
+    const onVisibility = () => {
+      hidden = document.hidden;
+      if (!hidden && rafId === null) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
 
     rafId = window.requestAnimationFrame(frame);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUpOrCancel, { passive: true });
+    window.addEventListener('pointercancel', onPointerUpOrCancel, { passive: true });
     document.addEventListener('mouseleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      triggerKeyboardRoseRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (resizeObsTimeout !== null) window.clearTimeout(resizeObsTimeout);
+      bodyResizeObserver?.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUpOrCancel);
+      window.removeEventListener('pointercancel', onPointerUpOrCancel);
       document.removeEventListener('mouseleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
     };
@@ -935,204 +1714,101 @@ export function RoyalEnchantedUniverse() {
 
   return (
     <div
-      aria-hidden="true"
+      aria-hidden={reduced ? 'true' : undefined}
       className="pointer-events-none fixed inset-0 z-[2] overflow-hidden select-none"
     >
-      {/* Shared SVG Luxury Materials: Rose Gold, Pearlescent Glass, Rose-Quartz Refraction */}
+      {!reduced && (
+        <button
+          type="button"
+          onClick={() => triggerKeyboardRoseRef.current?.()}
+          aria-label={
+            lang === 'ar'
+              ? 'تفاعل مع الوردة الكريستالية: إغلاق وتفتّح البتلات'
+              : 'Interact with the Living Crystal Rose: close and bloom petals'
+          }
+          className="sr-only pointer-events-auto focus:not-sr-only focus:fixed focus:top-20 focus:end-4 focus:z-[75] focus:rounded-full focus:border focus:border-[var(--accent-secondary)] focus:bg-[var(--bg-card)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--text-primary)] focus:shadow-[0_12px_28px_-8px_var(--accent-glow)] focus:outline-none"
+        >
+          {lang === 'ar' ? 'تفتّح الوردة الكريستالية' : 'Bloom Crystal Rose'}
+        </button>
+      )}
+      {/* Shared SVG Luxury Crystal, Iridescent Refraction & Rose-Chrome Gradients */}
       <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
         <defs>
+          {/* Deep Rose-Pink Translucent Gemstone Body — rich jewel presence in BOTH Light and Dark Modes */}
           <linearGradient id="reu-petal-glass" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={isLight ? '#FF85B8' : '#FFFFFF'} stopOpacity={isLight ? '0.9' : '0.46'} />
-            <stop offset="24%" stopColor={isLight ? '#D63384' : '#F5D7E3'} stopOpacity={isLight ? '0.88' : '0.26'} />
-            <stop offset="58%" stopColor={isLight ? '#B82266' : '#A96F82'} stopOpacity={isLight ? '0.9' : '0.18'} />
-            <stop offset="84%" stopColor={isLight ? '#A51F59' : '#D8AAB8'} stopOpacity={isLight ? '0.94' : '0.36'} />
-            <stop offset="100%" stopColor={isLight ? '#D63384' : '#D8AAB8'} stopOpacity={isLight ? '0.9' : '0.36'} />
+            <stop offset="0%" stopColor={isLight ? '#FF9ECA' : '#FFC2DE'} stopOpacity={isLight ? '0.94' : '0.84'} />
+            <stop offset="28%" stopColor={isLight ? '#D63384' : '#E04892'} stopOpacity={isLight ? '0.88' : '0.74'} />
+            <stop offset="62%" stopColor={isLight ? '#C2185B' : '#B8266B'} stopOpacity={isLight ? '0.92' : '0.78'} />
+            <stop offset="88%" stopColor={isLight ? '#A51F59' : '#941B54'} stopOpacity={isLight ? '0.95' : '0.84'} />
+            <stop offset="100%" stopColor={isLight ? '#D63384' : '#E87BB0'} stopOpacity={isLight ? '0.92' : '0.82'} />
           </linearGradient>
 
+          {/* Iridescent Facet Highlight A (Dusty Rose -> Pearl Champagne) */}
+          <linearGradient id="reu-petal-irid-a" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity={isLight ? '0.68' : '0.56'} />
+            <stop offset="35%" stopColor={isLight ? '#FFB8D9' : '#FFB5D8'} stopOpacity={isLight ? '0.48' : '0.44'} />
+            <stop offset="72%" stopColor={isLight ? '#E879B8' : '#D95F9E'} stopOpacity={isLight ? '0.28' : '0.3'} />
+            <stop offset="100%" stopColor={isLight ? '#A51F59' : '#8C1D52'} stopOpacity="0.14" />
+          </linearGradient>
+
+          {/* Iridescent Facet Highlight B (Warm Rose-Blush Internal Refraction) */}
           <linearGradient id="reu-petal-prism" x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={isLight ? '#FFA6CD' : '#FFFFFF'} stopOpacity={isLight ? '0.84' : '0.52'} />
-            <stop offset="36%" stopColor={isLight ? '#EC4899' : '#D8AAB8'} stopOpacity={isLight ? '0.78' : '0.2'} />
-            <stop offset="72%" stopColor={isLight ? '#D63384' : '#A96F82'} stopOpacity={isLight ? '0.82' : '0.18'} />
-            <stop offset="100%" stopColor={isLight ? '#A51F59' : '#6D4152'} stopOpacity={isLight ? '0.88' : '0.14'} />
+            <stop offset="0%" stopColor={isLight ? '#FFC6E0' : '#FFE0EF'} stopOpacity={isLight ? '0.86' : '0.72'} />
+            <stop offset="38%" stopColor={isLight ? '#EC4899' : '#EC58A4'} stopOpacity={isLight ? '0.8' : '0.58'} />
+            <stop offset="75%" stopColor={isLight ? '#D63384' : '#C2185B'} stopOpacity={isLight ? '0.84' : '0.62'} />
+            <stop offset="100%" stopColor={isLight ? '#A51F59' : '#8A174B'} stopOpacity={isLight ? '0.9' : '0.68'} />
+          </linearGradient>
+
+          <linearGradient id="reu-petal-refract" x1="0%" y1="15%" x2="100%" y2="85%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity={isLight ? '0.58' : '0.52'} />
+            <stop offset="48%" stopColor={isLight ? '#FF94C2' : '#FF9ECA'} stopOpacity={isLight ? '0.28' : '0.32'} />
+            <stop offset="100%" stopColor={isLight ? '#A51F59' : '#941B54'} stopOpacity="0.08" />
           </linearGradient>
 
           <linearGradient id="reu-rose-gold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={isLight ? '#FF85B8' : '#FFF8FA'} />
-            <stop offset="28%" stopColor={isLight ? '#D63384' : '#E6BAC9'} />
-            <stop offset="66%" stopColor={isLight ? '#A51F59' : '#A96F82'} />
-            <stop offset="100%" stopColor={isLight ? '#700D3B' : '#6C3E4F'} />
+            <stop offset="0%" stopColor={isLight ? '#FF85B8' : '#FFF4F8'} />
+            <stop offset="30%" stopColor={isLight ? '#D63384' : '#F6A8CC'} />
+            <stop offset="68%" stopColor={isLight ? '#A51F59' : '#C84480'} />
+            <stop offset="100%" stopColor={isLight ? '#700D3B' : '#7C1A48'} />
           </linearGradient>
 
           <linearGradient id="reu-quartz-crystal" x1="15%" y1="0%" x2="85%" y2="100%">
-            <stop offset="0%" stopColor={isLight ? '#FF7EB6' : '#FFF9FB'} stopOpacity={isLight ? '0.92' : '0.65'} />
-            <stop offset="26%" stopColor={isLight ? '#D63384' : '#D8AAB8'} stopOpacity={isLight ? '0.9' : '0.28'} />
-            <stop offset="58%" stopColor={isLight ? '#B82266' : '#A96F82'} stopOpacity={isLight ? '0.92' : '0.22'} />
-            <stop offset="84%" stopColor={isLight ? '#A51F59' : '#F5EEF0'} stopOpacity={isLight ? '0.94' : '0.48'} />
-            <stop offset="100%" stopColor={isLight ? '#7D1442' : '#F5EEF0'} stopOpacity={isLight ? '0.92' : '0.48'} />
+            <stop offset="0%" stopColor={isLight ? '#FF85BC' : '#FFBCD9'} stopOpacity={isLight ? '0.94' : '0.84'} />
+            <stop offset="28%" stopColor={isLight ? '#D63384' : '#E04892'} stopOpacity={isLight ? '0.9' : '0.72'} />
+            <stop offset="58%" stopColor={isLight ? '#C2185B' : '#B52267'} stopOpacity={isLight ? '0.92' : '0.78'} />
+            <stop offset="86%" stopColor={isLight ? '#A51F59' : '#F4ACC8'} stopOpacity={isLight ? '0.94' : '0.84'} />
+            <stop offset="100%" stopColor={isLight ? '#7D1442' : '#FCE0EC'} stopOpacity={isLight ? '0.94' : '0.86'} />
           </linearGradient>
-
-          <radialGradient id="reu-glass-sphere" cx="34%" cy="28%" r="72%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity={isLight ? '0.94' : '0.55'} />
-            <stop offset="26%" stopColor={isLight ? '#FF85B8' : '#F4D8E2'} stopOpacity={isLight ? '0.84' : '0.22'} />
-            <stop offset="58%" stopColor={isLight ? '#D63384' : '#A96F82'} stopOpacity={isLight ? '0.8' : '0.1'} />
-            <stop offset="86%" stopColor={isLight ? '#A51F59' : '#D8AAB8'} stopOpacity={isLight ? '0.9' : '0.34'} />
-            <stop offset="100%" stopColor={isLight ? '#7D1442' : '#FFF8FB'} stopOpacity={isLight ? '0.92' : '0.48'} />
-          </radialGradient>
 
           <linearGradient id="reu-silk-ribbon" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor={isLight ? '#B8728A' : '#A96F82'} stopOpacity="0" />
-            <stop offset="25%" stopColor={isLight ? '#C87F98' : '#D8AAB8'} stopOpacity={isLight ? '0.58' : '0.55'} />
-            <stop offset="50%" stopColor={isLight ? '#E2B6A6' : '#F5EEF0'} stopOpacity={isLight ? '0.68' : '0.72'} />
-            <stop offset="75%" stopColor={isLight ? '#A86079' : '#A96F82'} stopOpacity={isLight ? '0.58' : '0.55'} />
-            <stop offset="100%" stopColor={isLight ? '#C87F98' : '#D8AAB8'} stopOpacity="0" />
+            <stop offset="25%" stopColor={isLight ? '#D63384' : '#F09DC2'} stopOpacity={isLight ? '0.52' : '0.54'} />
+            <stop offset="50%" stopColor={isLight ? '#FFB8D9' : '#FFF2F7'} stopOpacity={isLight ? '0.68' : '0.72'} />
+            <stop offset="75%" stopColor={isLight ? '#A51F59' : '#C2467C'} stopOpacity={isLight ? '0.52' : '0.54'} />
+            <stop offset="100%" stopColor={isLight ? '#D63384' : '#D8AAB8'} stopOpacity="0" />
           </linearGradient>
         </defs>
       </svg>
 
       {/* Deep Atmospheric Mesh Anchors */}
-      <div className="absolute -top-40 -left-32 h-[440px] w-[440px] rounded-full bg-[var(--mesh-a)] blur-3xl opacity-70 dark:opacity-55" />
-      <div className="absolute top-[30%] -right-36 h-[420px] w-[420px] rounded-full bg-[var(--mesh-b)] blur-3xl opacity-65 dark:opacity-45" />
+      <div aria-hidden="true" className="absolute -top-40 -left-32 h-[440px] w-[440px] rounded-full bg-[var(--mesh-a)] blur-3xl opacity-65 dark:opacity-50" />
+      <div aria-hidden="true" className="absolute top-[30%] -right-36 h-[420px] w-[420px] rounded-full bg-[var(--mesh-b)] blur-3xl opacity-60 dark:opacity-45" />
 
-      {/* Dynamic Canvas Layer: Volumetric Lighting, Liquid Silk, Crystal Dust & Light Wisps */}
-      {!reduced && <canvas ref={canvasRef} className="block h-full w-full" />}
+      {/* Dynamic Canvas Layer (Always mounted — renders static composition when reduced-motion is enabled) */}
+      <canvas ref={canvasRef} aria-hidden="true" className="block h-full w-full" />
 
       {/* 3D Sculptural Architecture Stage */}
       <div
-        ref={stage3DRef}
-        style={{ perspective: '1400px', transformStyle: 'preserve-3d' }}
+        aria-hidden="true"
+        style={{ perspective: '1500px', transformStyle: 'preserve-3d' }}
         className="pointer-events-none absolute inset-0"
       >
-        {/* ------------------------------------------------------------ */}
-        {/* FLOATING REFRACTIVE GLASS SPHERES                            */}
-        {/* ------------------------------------------------------------ */}
-        {/* Sphere 1 — Top-left medium refractive orb with tilted ring */}
-        <div
-          ref={(el) => {
-            sphereRefs.current[0] = el;
-          }}
-          className="absolute top-[16%] left-[6%] hidden h-24 w-24 will-change-transform md:block lg:h-28 lg:w-28"
-        >
-          <svg
-            viewBox="0 0 140 140"
-            fill="none"
-            className={`h-full w-full overflow-visible ${
-              isLight ? 'opacity-95 drop-shadow-[0_10px_18px_rgba(165,31,89,0.26)]' : 'opacity-72'
-            }`}
-          >
-            <circle
-              cx="70"
-              cy="70"
-              r="46"
-              fill="url(#reu-glass-sphere)"
-              stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-              strokeWidth={isLight ? '1.65' : '1'}
-            />
-            <ellipse
-              cx="53"
-              cy="47"
-              rx="13"
-              ry="7"
-              transform="rotate(-32 53 47)"
-              fill="#FFFFFF"
-              fillOpacity={isLight ? '0.88' : '0.52'}
-            />
-            <path
-              d="M 42 96 A 38 38 0 0 0 100 94"
-              stroke={isLight ? '#FF9EC7' : '#F5D7E3'}
-              strokeOpacity={isLight ? '0.9' : '0.55'}
-              strokeWidth={isLight ? '1.9' : '1.6'}
-              strokeLinecap="round"
-            />
-            <ellipse
-              cx="70"
-              cy="70"
-              rx="62"
-              ry="16"
-              transform="rotate(-24 70 70)"
-              stroke={isLight ? '#A51F59' : 'url(#reu-rose-gold)'}
-              strokeOpacity={isLight ? '0.88' : '0.58'}
-              strokeWidth={isLight ? '1.45' : '0.9'}
-            />
-          </svg>
-        </div>
-
-        {/* Sphere 2 — Right mid-deep floating crystal sphere */}
-        <div
-          ref={(el) => {
-            sphereRefs.current[1] = el;
-          }}
-          className="absolute top-[60%] right-[5%] hidden h-20 w-20 will-change-transform sm:block lg:h-24 lg:w-24"
-        >
-          <svg
-            viewBox="0 0 120 120"
-            fill="none"
-            className={`h-full w-full overflow-visible ${
-              isLight ? 'opacity-95 drop-shadow-[0_8px_16px_rgba(165,31,89,0.24)]' : 'opacity-68'
-            }`}
-          >
-            <circle
-              cx="60"
-              cy="60"
-              r="42"
-              fill="url(#reu-glass-sphere)"
-              stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-              strokeWidth={isLight ? '1.6' : '0.95'}
-            />
-            <ellipse
-              cx="45"
-              cy="40"
-              rx="11"
-              ry="6"
-              transform="rotate(-30 45 40)"
-              fill="#FFFFFF"
-              fillOpacity={isLight ? '0.86' : '0.48'}
-            />
-            <circle cx="74" cy="78" r="14" fill={isLight ? 'rgba(255,133,184,0.48)' : 'rgba(216,170,184,0.16)'} />
-          </svg>
-        </div>
-
-        {/* Sphere 3 — Lower-left pearlescent micro-sphere */}
-        <div
-          ref={(el) => {
-            sphereRefs.current[2] = el;
-          }}
-          className="absolute bottom-[14%] left-[12%] hidden h-14 w-14 will-change-transform lg:block"
-        >
-          <svg
-            viewBox="0 0 80 80"
-            fill="none"
-            className={`h-full w-full overflow-visible ${
-              isLight ? 'opacity-95 drop-shadow-[0_6px_14px_rgba(165,31,89,0.24)]' : 'opacity-68'
-            }`}
-          >
-            <circle
-              cx="40"
-              cy="40"
-              r="30"
-              fill="url(#reu-glass-sphere)"
-              stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-              strokeWidth={isLight ? '1.55' : '0.85'}
-            />
-            <ellipse
-              cx="29"
-              cy="27"
-              rx="8"
-              ry="4.5"
-              transform="rotate(-28 29 27)"
-              fill="#FFFFFF"
-              fillOpacity={isLight ? '0.88' : '0.55'}
-            />
-          </svg>
-        </div>
-
-        {/* ------------------------------------------------------------ */}
-        {/* TRANSPARENT ROSE-QUARTZ CRYSTAL SCULPTURES & FRAGMENTS       */}
-        {/* ------------------------------------------------------------ */}
+        {/* RESTRAINED SIDE FACETED ROSE-QUARTZ CRYSTAL PRISMS */}
         {[
-          'top-[12%] right-[12%] h-16 w-12 hidden md:block',
-          'top-[42%] left-[4%] h-20 w-14 hidden lg:block',
-          'bottom-[22%] right-[11%] h-16 w-12 hidden md:block',
-          'bottom-[38%] left-[9%] h-12 w-9 hidden sm:block',
+          'top-[13%] right-[11%] h-14 w-10 hidden md:block',
+          'top-[44%] left-[4%] h-16 w-12 hidden lg:block',
+          'bottom-[22%] right-[10%] h-14 w-10 hidden md:block',
+          'bottom-[38%] left-[8%] h-11 w-8 hidden sm:block',
         ].map((posClass, idx) => (
           <div
             key={idx}
@@ -1146,57 +1822,46 @@ export function RoyalEnchantedUniverse() {
               viewBox="0 0 64 96"
               fill="none"
               className={`h-full w-full overflow-visible ${
-                isLight ? 'opacity-98 drop-shadow-[0_10px_18px_rgba(165,31,89,0.28)]' : 'opacity-68'
+                isLight
+                  ? 'opacity-95 drop-shadow-[0_10px_18px_rgba(165,31,89,0.28)]'
+                  : 'opacity-85 drop-shadow-[0_8px_18px_rgba(214,51,132,0.34)]'
               }`}
             >
               <polygon
                 points="32,4 54,28 48,76 32,92 16,76 10,28"
                 fill="url(#reu-quartz-crystal)"
                 stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-                strokeWidth={isLight ? '1.8' : '1'}
+                strokeWidth={isLight ? '1.75' : '1.25'}
                 strokeLinejoin="round"
               />
               <polygon points="32,4 54,28 32,52 10,28" fill="url(#reu-petal-prism)" />
-              {isLight && (
-                <>
-                  {/* Faceted gemstone cuts, deep berry shadow & brighter pink reflective facets */}
-                  <polygon points="32,4 32,52 10,28" fill="rgba(255,138,190,0.52)" />
-                  <polygon points="32,52 54,28 48,76 32,92" fill="rgba(112,13,59,0.38)" />
-                  <polygon
-                    points="32,16 44,44 32,76 20,44"
-                    fill="rgba(236,72,153,0.46)"
-                    stroke="#FFC2DC"
-                    strokeOpacity="0.92"
-                    strokeWidth="0.9"
-                  />
-                  <polygon points="24,18 32,10 30,26 19,26" fill="#FFFFFF" fillOpacity="0.72" />
-                </>
-              )}
+              <polygon points="32,4 32,52 10,28" fill="url(#reu-petal-irid-a)" />
+              <polygon
+                points="32,52 54,28 48,76 32,92"
+                fill={isLight ? 'rgba(112,13,59,0.34)' : 'rgba(104,16,58,0.34)'}
+              />
+              <polygon
+                points="32,16 44,44 32,76 20,44"
+                fill={isLight ? 'rgba(236,72,153,0.44)' : 'rgba(244,114,182,0.36)'}
+                stroke="#FFC2DC"
+                strokeOpacity="0.88"
+                strokeWidth="0.85"
+              />
+              <polygon points="24,18 32,10 30,26 19,26" fill="#FFFFFF" fillOpacity="0.68" />
               <line
                 x1="32"
                 y1="4"
                 x2="32"
                 y2="92"
                 stroke={isLight ? '#FFD1E6' : '#FFF6F9'}
-                strokeOpacity={isLight ? '0.94' : '0.55'}
-                strokeWidth={isLight ? '1.15' : '0.7'}
-              />
-              <line
-                x1="10"
-                y1="28"
-                x2="54"
-                y2="28"
-                stroke={isLight ? '#700D3B' : '#FFF6F9'}
-                strokeOpacity={isLight ? '0.72' : '0.4'}
-                strokeWidth={isLight ? '1.05' : '0.65'}
+                strokeOpacity={isLight ? '0.92' : '0.72'}
+                strokeWidth={isLight ? '1.1' : '0.85'}
               />
             </svg>
           </div>
         ))}
 
-        {/* ------------------------------------------------------------ */}
-        {/* CHAPTER OVERLAY: ABOUT — OPENING 3D CRYSTAL PORTAL           */}
-        {/* ------------------------------------------------------------ */}
+        {/* CHAPTER OVERLAY: ABOUT — 3D TRANSLUCENT CRYSTAL PORTAL */}
         <div
           ref={aboutPortalRef}
           style={{ opacity: 0, transformStyle: 'preserve-3d' }}
@@ -1215,7 +1880,7 @@ export function RoyalEnchantedUniverse() {
                 viewBox="0 0 320 320"
                 fill="none"
                 className={`h-full w-full overflow-visible ${
-                  isLight ? 'drop-shadow-[0_8px_18px_rgba(165,31,89,0.22)]' : ''
+                  isLight ? 'drop-shadow-[0_8px_18px_rgba(165,31,89,0.2)]' : ''
                 }`}
               >
                 <polygon
@@ -1223,31 +1888,23 @@ export function RoyalEnchantedUniverse() {
                   fill={
                     layerIdx === 2
                       ? isLight
-                        ? 'rgba(214,51,132,0.2)'
+                        ? 'rgba(214,51,132,0.16)'
                         : 'rgba(216,170,184,0.06)'
                       : isLight
-                        ? 'rgba(165,31,89,0.12)'
+                        ? 'rgba(165,31,89,0.1)'
                         : 'none'
                   }
                   stroke={isLight ? (layerIdx === 0 ? '#A51F59' : '#D63384') : 'url(#reu-rose-gold)'}
-                  strokeOpacity={(isLight ? 0.88 : 0.48) - layerIdx * 0.1}
-                  strokeWidth={(isLight ? 2.1 : 1.3) - layerIdx * 0.24}
+                  strokeOpacity={(isLight ? 0.85 : 0.48) - layerIdx * 0.1}
+                  strokeWidth={(isLight ? 2 : 1.3) - layerIdx * 0.24}
                 />
-                {isLight && layerIdx === 0 && (
-                  <polygon
-                    points="160,34 268,96 268,224 160,286 52,224 52,96"
-                    stroke="#FF85B8"
-                    strokeOpacity="0.68"
-                    strokeWidth="1"
-                  />
-                )}
                 <circle
                   cx="160"
                   cy="160"
                   r={116 - layerIdx * 18}
                   stroke={isLight ? '#A51F59' : '#F5EEF0'}
-                  strokeOpacity={isLight ? '0.62' : '0.22'}
-                  strokeWidth={isLight ? '1.35' : '1'}
+                  strokeOpacity={isLight ? '0.58' : '0.24'}
+                  strokeWidth={isLight ? '1.3' : '0.95'}
                   strokeDasharray="4 8"
                 />
               </svg>
@@ -1255,9 +1912,7 @@ export function RoyalEnchantedUniverse() {
           ))}
         </div>
 
-        {/* ------------------------------------------------------------ */}
-        {/* CHAPTER OVERLAY: EDUCATION — CRYSTAL TIMELINE ALIGNMENT      */}
-        {/* ------------------------------------------------------------ */}
+        {/* CHAPTER OVERLAY: EDUCATION — CRYSTAL TIMELINE ALIGNMENT */}
         <div
           ref={eduTimelineRef}
           style={{ opacity: 0, transformStyle: 'preserve-3d' }}
@@ -1265,7 +1920,7 @@ export function RoyalEnchantedUniverse() {
         >
           <div
             className={`absolute inset-y-4 left-1/2 w-px -translate-x-1/2 bg-gradient-to-b from-transparent to-transparent ${
-              isLight ? 'via-[#A51F59]/80' : 'via-[#D8AAB8]/55'
+              isLight ? 'via-[#A51F59]/80' : 'via-[#F6A8CC]/55'
             }`}
           />
           {[0, 1, 2, 3].map((idx) => (
@@ -1280,42 +1935,33 @@ export function RoyalEnchantedUniverse() {
                 viewBox="0 0 40 60"
                 fill="none"
                 className={`h-full w-full overflow-visible ${
-                  isLight ? 'drop-shadow-[0_6px_14px_rgba(165,31,89,0.28)]' : ''
+                  isLight ? 'drop-shadow-[0_6px_14px_rgba(165,31,89,0.28)]' : 'drop-shadow-[0_6px_14px_rgba(214,51,132,0.3)]'
                 }`}
               >
                 <polygon
                   points="20,2 36,24 20,58 4,24"
                   fill="url(#reu-quartz-crystal)"
                   stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-                  strokeWidth={isLight ? '1.7' : '1'}
+                  strokeWidth={isLight ? '1.7' : '1.2'}
                   strokeLinejoin="round"
                 />
-                {isLight && (
-                  <>
-                    <polygon points="20,2 36,24 20,28 4,24" fill="rgba(255,138,190,0.58)" />
-                    <polygon points="20,28 36,24 20,58" fill="rgba(112,13,59,0.4)" />
-                    <polygon points="20,10 28,24 20,44 12,24" fill="#FF85B8" fillOpacity="0.62" />
-                    <polygon points="15,15 20,7 19,20 12,21" fill="#FFFFFF" fillOpacity="0.72" />
-                    <line x1="20" y1="2" x2="20" y2="58" stroke="#FFD1E6" strokeOpacity="0.92" strokeWidth="1" />
-                    <line x1="4" y1="24" x2="36" y2="24" stroke="#700D3B" strokeOpacity="0.68" strokeWidth="0.9" />
-                  </>
-                )}
+                <polygon points="20,2 36,24 20,28 4,24" fill="rgba(255,158,202,0.52)" />
+                <polygon points="20,28 36,24 20,58" fill="rgba(112,13,59,0.38)" />
+                <polygon points="15,15 20,7 19,20 12,21" fill="#FFFFFF" fillOpacity="0.68" />
                 <circle
                   cx="20"
                   cy="24"
                   r="3"
                   fill="#FFF8FA"
-                  stroke={isLight ? '#A51F59' : 'none'}
-                  strokeWidth={isLight ? '1' : '0'}
+                  stroke="#A51F59"
+                  strokeWidth="0.9"
                 />
               </svg>
             </div>
           ))}
         </div>
 
-        {/* ------------------------------------------------------------ */}
-        {/* CHAPTER OVERLAY: TRAINING & SERVICES — LIQUID SILK PATHS     */}
-        {/* ------------------------------------------------------------ */}
+        {/* CHAPTER OVERLAY: TRAINING & SERVICES — LIQUID SILK PATHS */}
         <div
           ref={servicesRibbonsRef}
           style={{ opacity: 0 }}
@@ -1325,61 +1971,30 @@ export function RoyalEnchantedUniverse() {
             <path
               d="M -40 160 C 260 60, 440 340, 740 210 C 950 120, 1080 280, 1240 180"
               stroke="url(#reu-silk-ribbon)"
-              strokeWidth={isLight ? '2.2' : '2.4'}
+              strokeWidth={isLight ? '2' : '2.2'}
             />
             <path
               d="M -40 420 C 220 510, 520 260, 790 390 C 980 480, 1110 310, 1240 380"
               stroke="url(#reu-silk-ribbon)"
-              strokeWidth={isLight ? '1.8' : '1.8'}
+              strokeWidth={isLight ? '1.6' : '1.7'}
             />
-            {[
-              [280, 178],
-              [560, 260],
-              [790, 390],
-              [980, 210],
-            ].map(([cx, cy], idx) => (
-              <g key={idx}>
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r="7.5"
-                  fill={isLight ? 'rgba(243,204,217,0.38)' : 'rgba(216,170,184,0.18)'}
-                  stroke={isLight ? '#B8728A' : '#D8AAB8'}
-                  strokeWidth={isLight ? '1.1' : '1'}
-                />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r="2.4"
-                  fill={isLight ? '#FFFFFF' : '#FFF7FA'}
-                  stroke={isLight ? '#B8728A' : 'none'}
-                  strokeWidth={isLight ? '0.6' : '0'}
-                />
-              </g>
-            ))}
           </svg>
         </div>
 
-        {/* ------------------------------------------------------------ */}
         {/* CHAPTER OVERLAY: PROJECTS — HOLOGRAPHIC INTELLIGENCE GALLERY */}
-        {/* ------------------------------------------------------------ */}
         <div
           ref={projectsGalleryRef}
           style={{ opacity: 0 }}
           className="absolute inset-0 hidden items-center justify-center will-change-transform md:flex"
         >
-          <svg
-            viewBox="0 0 1200 720"
-            fill="none"
-            className="h-full w-full max-w-6xl opacity-75"
-          >
+          <svg viewBox="0 0 1200 720" fill="none" className="h-full w-full max-w-6xl opacity-70">
             <circle
               cx="600"
               cy="360"
               r="245"
               stroke={isLight ? '#C47D95' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.35' : '0.24'}
-              strokeWidth={isLight ? '1.15' : '1'}
+              strokeOpacity={isLight ? '0.34' : '0.22'}
+              strokeWidth={isLight ? '1.1' : '0.95'}
               strokeDasharray="6 10"
             />
             <circle
@@ -1387,28 +2002,20 @@ export function RoyalEnchantedUniverse() {
               cy="360"
               r="320"
               stroke={isLight ? '#D498AD' : '#A96F82'}
-              strokeOpacity={isLight ? '0.28' : '0.18'}
-              strokeWidth={isLight ? '1.05' : '1'}
+              strokeOpacity={isLight ? '0.26' : '0.16'}
+              strokeWidth={isLight ? '1' : '0.9'}
               strokeDasharray="2 8"
             />
             <path
               d="M 110 520 Q 420 210 600 360 T 1090 190"
               stroke="url(#reu-silk-ribbon)"
-              strokeWidth={isLight ? '1.7' : '1.5'}
+              strokeWidth={isLight ? '1.6' : '1.4'}
               strokeDasharray="6 6"
-            />
-            <path
-              d="M 130 220 Q 480 490 600 360 T 1070 490"
-              stroke={isLight ? '#C47D95' : '#A96F82'}
-              strokeOpacity={isLight ? '0.38' : '0.32'}
-              strokeWidth={isLight ? '1.2' : '1.2'}
             />
           </svg>
         </div>
 
-        {/* ------------------------------------------------------------ */}
-        {/* CHAPTER OVERLAY: ACHIEVEMENTS — CRYSTAL MILESTONES ARC       */}
-        {/* ------------------------------------------------------------ */}
+        {/* CHAPTER OVERLAY: ACHIEVEMENTS — CRYSTAL MILESTONES ARC */}
         <div
           ref={achievementsArcRef}
           style={{ opacity: 0 }}
@@ -1427,391 +2034,325 @@ export function RoyalEnchantedUniverse() {
                 viewBox="0 0 48 68"
                 fill="none"
                 className={`h-full w-full overflow-visible ${
-                  isLight ? 'drop-shadow-[0_8px_16px_rgba(165,31,89,0.28)]' : ''
+                  isLight ? 'drop-shadow-[0_8px_16px_rgba(165,31,89,0.26)]' : 'drop-shadow-[0_8px_16px_rgba(214,51,132,0.3)]'
                 }`}
               >
                 <polygon
                   points="24,2 44,26 36,64 24,66 12,64 4,26"
                   fill="url(#reu-quartz-crystal)"
                   stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-                  strokeWidth={isLight ? '1.75' : '1.15'}
+                  strokeWidth={isLight ? '1.7' : '1.2'}
                   strokeLinejoin="round"
                 />
-                {isLight && (
-                  <>
-                    <polygon points="24,2 44,26 24,28 4,26" fill="rgba(255,138,190,0.52)" />
-                    <polygon points="24,28 44,26 36,64 24,66" fill="rgba(112,13,59,0.38)" />
-                  </>
-                )}
+                <polygon points="24,2 44,26 24,28 4,26" fill="rgba(255,158,202,0.5)" />
+                <polygon points="24,28 44,26 36,64 24,66" fill="rgba(112,13,59,0.36)" />
                 <polygon
                   points="24,10 34,26 24,48 14,26"
-                  fill={isLight ? '#FF85B8' : '#FFF7FA'}
-                  fillOpacity={isLight ? '0.78' : '0.45'}
-                  stroke={isLight ? '#FFD1E6' : 'none'}
-                  strokeOpacity="0.92"
+                  fill="#FF85B8"
+                  fillOpacity={isLight ? '0.76' : '0.58'}
+                  stroke="#FFD1E6"
+                  strokeOpacity="0.9"
                   strokeWidth="0.85"
                 />
-                {isLight && (
-                  <>
-                    <polygon points="18,16 24,8 22,22 14,23" fill="#FFFFFF" fillOpacity="0.68" />
-                    <line x1="24" y1="2" x2="24" y2="66" stroke="#FFD1E6" strokeOpacity="0.9" strokeWidth="1" />
-                  </>
-                )}
               </svg>
             </div>
           ))}
         </div>
 
-        {/* ------------------------------------------------------------ */}
-        {/* CHAPTER OVERLAY: CONTACT — FINAL ILLUMINATED PATHS           */}
-        {/* ------------------------------------------------------------ */}
+        {/* CHAPTER OVERLAY: CONTACT — APPROACH PATHS */}
         <div
           ref={contactPathsRef}
           style={{ opacity: 0 }}
           className="absolute inset-x-0 bottom-0 h-[56vh] will-change-transform"
         >
           <svg viewBox="0 0 1200 440" fill="none" preserveAspectRatio="none" className="h-full w-full">
-            <path
-              d="M 180 440 Q 420 260 600 180"
-              stroke="url(#reu-silk-ribbon)"
-              strokeWidth={isLight ? '2.1' : '2.2'}
-            />
-            <path
-              d="M 1020 440 Q 780 260 600 180"
-              stroke="url(#reu-silk-ribbon)"
-              strokeWidth={isLight ? '2.1' : '2.2'}
-            />
-            <path
-              d="M 340 440 Q 500 300 600 180 M 860 440 Q 700 300 600 180"
-              stroke={isLight ? '#B8728A' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.45' : '0.34'}
-              strokeWidth={isLight ? '1.25' : '1.2'}
-              strokeDasharray="5 7"
-            />
+            <path d="M 180 440 Q 420 260 600 180" stroke="url(#reu-silk-ribbon)" strokeWidth="2" />
+            <path d="M 1020 440 Q 780 260 600 180" stroke="url(#reu-silk-ribbon)" strokeWidth="2" />
           </svg>
         </div>
 
         {/* ------------------------------------------------------------ */}
-        {/* SIGNATURE CENTERPIECE: THE EVOLVING 3D CRYSTAL FLOWER        */}
+        {/* SIGNATURE CENTERPIECE: THE EVOLVING 3D CRYSTAL ROSE           */}
         {/* ------------------------------------------------------------ */}
         <div
           ref={flowerPosRef}
           style={{
-            transform: 'translate3d(calc(78vw - 50%), calc(32vh - 50%), 0) scale(0.95)',
-            opacity: reduced ? (isLight ? 0.94 : 0.72) : isLight ? 0.94 : 0.72,
+            transform: 'translate3d(calc(84vw - 50%), calc(27vh - 50%), 0)',
+            opacity: isLight ? 0.96 : 0.88,
             transformStyle: 'preserve-3d',
           }}
-          className="fixed top-0 left-0 h-[270px] w-[270px] will-change-transform sm:h-[310px] sm:w-[310px]"
+          className="fixed top-0 left-0 h-[310px] w-[310px] will-change-transform sm:h-[370px] sm:w-[370px]"
         >
-          {/* Ambient Pearlescent Glow Behind Crystal Flower */}
           <div
-            ref={flowerAuraRef}
+            ref={flowerScaleRef}
             style={{
-              background: isLight
-                ? 'radial-gradient(circle, rgba(214,51,132,0.16) 0%, rgba(165,31,89,0.06) 46%, transparent 72%)'
-                : 'radial-gradient(circle, rgba(245,238,240,0.22) 0%, rgba(216,170,184,0.18) 38%, rgba(169,111,130,0.08) 65%, transparent 78%)',
-            }}
-            className="absolute inset-4 rounded-full blur-2xl"
-          />
-
-          {/* Neural Network Metamorphosis Layer (Peaks in #skills) */}
-          <svg
-            ref={flowerNeuralRef}
-            viewBox="0 0 320 320"
-            fill="none"
-            style={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-          >
-            {NEURAL_SPOKES.map((deg, idx) => {
-              const rad = (deg * Math.PI) / 180;
-              const x1 = 160 + Math.cos(rad) * 32;
-              const y1 = 160 + Math.sin(rad) * 32;
-              const x2 = 160 + Math.cos(rad) * 144;
-              const y2 = 160 + Math.sin(rad) * 144;
-              const nextRad = ((deg + 45) * Math.PI) / 180;
-              const nx = 160 + Math.cos(nextRad) * 144;
-              const ny = 160 + Math.sin(nextRad) * 144;
-              return (
-                <g key={idx}>
-                  <line
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={isLight ? '#A51F59' : '#D8AAB8'}
-                    strokeOpacity={isLight ? '0.58' : '0.65'}
-                    strokeWidth={isLight ? '1.2' : '1.15'}
-                  />
-                  <line
-                    x1={x2}
-                    y1={y2}
-                    x2={nx}
-                    y2={ny}
-                    stroke={isLight ? '#D63384' : '#A96F82'}
-                    strokeOpacity={isLight ? '0.48' : '0.45'}
-                    strokeWidth="1.05"
-                    strokeDasharray="3 5"
-                  />
-                  <circle
-                    cx={x2}
-                    cy={y2}
-                    r="4.2"
-                    fill={isLight ? '#FF85B8' : '#F5EEF0'}
-                    stroke={isLight ? '#A51F59' : '#A96F82'}
-                    strokeWidth="1.2"
-                  />
-                </g>
-              );
-            })}
-            <circle
-              cx="160"
-              cy="160"
-              r="88"
-              stroke={isLight ? '#A51F59' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.46' : '0.42'}
-              strokeDasharray="4 6"
-            />
-          </svg>
-
-          {/* Holographic Aviation Radar Overlay (Peaks in #projects) */}
-          <svg
-            ref={flowerRadarRef}
-            viewBox="0 0 320 320"
-            fill="none"
-            style={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible will-change-transform"
-          >
-            <circle
-              cx="160"
-              cy="160"
-              r="146"
-              stroke={isLight ? '#A51F59' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.52' : '0.55'}
-              strokeWidth="1.2"
-              strokeDasharray="6 8"
-            />
-            <circle
-              cx="160"
-              cy="160"
-              r="112"
-              stroke={isLight ? '#D63384' : '#A96F82'}
-              strokeOpacity={isLight ? '0.48' : '0.45'}
-              strokeWidth="1.1"
-            />
-            <line
-              x1="12"
-              y1="160"
-              x2="308"
-              y2="160"
-              stroke={isLight ? '#A51F59' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.32' : '0.28'}
-              strokeWidth="0.9"
-            />
-            <line
-              x1="160"
-              y1="12"
-              x2="160"
-              y2="308"
-              stroke={isLight ? '#A51F59' : '#D8AAB8'}
-              strokeOpacity={isLight ? '0.32' : '0.28'}
-              strokeWidth="0.9"
-            />
-            <path d="M 160 14 L 164 26 L 156 26 Z" fill={isLight ? '#A51F59' : '#F5EEF0'} fillOpacity="0.82" />
-          </svg>
-
-          {/* Real CSS 3D Flower Container */}
-          <div
-            ref={flowerStageRef}
-            style={{
+              transform: 'scale(1)',
+              perspective: '1200px',
               transformStyle: 'preserve-3d',
-              transform: 'rotateX(16deg) rotateY(-10deg)',
             }}
             className="relative flex h-full w-full items-center justify-center will-change-transform"
           >
-            {/* Outer Orbital Metallic Ring A */}
+            {/* Soft Slowly Breathing Ambient Rose Halo */}
             <div
-              ref={flowerRingARef}
+              ref={flowerAuraRef}
               style={{
-                transformStyle: 'preserve-3d',
-                transform: 'rotateX(70deg) rotateY(14deg)',
+                background: isLight
+                  ? 'radial-gradient(circle, rgba(214,51,132,0.28) 0%, rgba(194,24,91,0.14) 38%, rgba(165,31,89,0.04) 62%, transparent 76%)'
+                  : 'radial-gradient(circle, rgba(230,72,148,0.3) 0%, rgba(194,24,91,0.16) 40%, rgba(148,27,84,0.06) 64%, transparent 78%)',
               }}
-              className={`pointer-events-none absolute h-[240px] w-[240px] rounded-full will-change-transform ${
-                isLight
-                  ? 'border border-[#A51F59]/80 shadow-[0_0_12px_rgba(165,31,89,0.22)]'
-                  : 'border border-[#D8AAB8]/55 shadow-[0_0_16px_rgba(216,170,184,0.28)]'
-              }`}
+              className="absolute inset-0 rounded-full blur-2xl will-change-transform"
             />
 
-            {/* Outer Orbital Metallic Ring B */}
+            {/* Shared 3D Mouse Interaction Tilt Space */}
             <div
-              ref={flowerRingBRef}
+              ref={flowerMouseTiltRef}
               style={{
                 transformStyle: 'preserve-3d',
-                transform: 'rotateX(64deg) rotateY(-22deg)',
+                transform: 'rotateX(16deg) rotateY(-9deg)',
               }}
-              className={`pointer-events-none absolute h-[210px] w-[210px] rounded-full border-dashed will-change-transform ${
-                isLight
-                  ? 'border border-[#D63384]/75'
-                  : 'border border-[#F5EEF0]/45'
-              }`}
-            />
+              className="relative flex h-full w-full items-center justify-center will-change-transform"
+            >
 
-            {/* 8 Large Outer Sculpted Crystal Petals */}
-            {OUTER_PETAL_ANGLES.map((deg, idx) => (
+              {/* Slow Clockwise Spinning 3D Crystal Rose Corolla (8 Outer + 6 Inner Petals) */}
               <div
-                key={`outer-${deg}`}
-                ref={(el) => {
-                  outerPetalRefs.current[idx] = el;
-                }}
+                ref={flowerStageRef}
+                style={{ transformStyle: 'preserve-3d' }}
+                className="relative flex h-full w-full items-center justify-center will-change-transform"
+              >
+                {/* 8 Sculpted Outer Crystal Petals */}
+                {OUTER_PETAL_ANGLES.map((deg, idx) => (
+                  <div
+                    key={`outer-${deg}`}
+                    style={{
+                      bottom: '50%',
+                      left: '50%',
+                      marginLeft: '-36px',
+                      transformOrigin: '50% 100%',
+                      transformStyle: 'preserve-3d',
+                      transform: `rotateZ(${deg}deg)`,
+                    }}
+                    className="absolute h-[128px] w-[72px]"
+                  >
+                    <div
+                      ref={(el) => {
+                        outerPetalRefs.current[idx] = el;
+                      }}
+                      style={{
+                        transformOrigin: '50% 100%',
+                        transformStyle: 'preserve-3d',
+                        transform: 'translate3d(0, -21px, 0px) rotateX(46deg)',
+                      }}
+                      className="flex h-full w-full items-center justify-center will-change-transform"
+                    >
+                      <svg
+                        viewBox="0 0 80 140"
+                        fill="none"
+                        className={`h-full w-full overflow-visible ${
+                          isLight
+                            ? 'drop-shadow-[0_8px_16px_rgba(165,31,89,0.28)]'
+                            : 'drop-shadow-[0_8px_18px_rgba(214,51,132,0.32)]'
+                        }`}
+                      >
+                        <path
+                          d="M40 4 C58 28, 74 64, 62 104 C54 126, 45 134, 40 136 C35 134, 26 126, 18 104 C6 64, 22 28, 40 4 Z"
+                          fill="url(#reu-petal-glass)"
+                          stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
+                          strokeWidth={isLight ? '1.85' : '1.45'}
+                          strokeLinejoin="round"
+                        />
+                        {/* Internal caustic refraction contour */}
+                        <path
+                          d="M40 10 C55 31, 69 63, 58 100 C51 120, 44 127, 40 129 C36 127, 29 120, 22 100 C11 63, 25 31, 40 10 Z"
+                          fill="none"
+                          stroke={isLight ? 'rgba(255,222,238,0.72)' : 'rgba(255,244,248,0.58)'}
+                          strokeWidth="0.9"
+                        />
+                        {/* Opposing iridescent left/right crystal plane cuts */}
+                        <path
+                          d="M40 6 C26 30, 14 62, 22 96 L40 66 Z"
+                          fill={isLight ? 'url(#reu-petal-irid-a)' : 'url(#reu-petal-irid-a)'}
+                        />
+                        <path
+                          d="M40 66 L58 96 C66 64, 54 32, 40 6 Z"
+                          fill={isLight ? 'rgba(112,13,59,0.32)' : 'rgba(104, 16, 58, 0.34)'}
+                        />
+                        {/* Faceted prism central ridge & secondary iridescent bevel */}
+                        <polygon
+                          points="40,12 56,64 40,126 24,64"
+                          fill="url(#reu-petal-prism)"
+                          stroke={isLight ? 'rgba(255,222,238,0.92)' : 'rgba(255,240,246,0.74)'}
+                          strokeWidth={isLight ? '1' : '0.85'}
+                        />
+                        <polygon
+                          points="40,22 49,64 40,104 31,64"
+                          fill="url(#reu-petal-irid-a)"
+                          fillOpacity={isLight ? '0.66' : '0.52'}
+                        />
+                        <polygon
+                          points="33,24 40,14 39,42 29,48"
+                          fill="#FFFFFF"
+                          fillOpacity={isLight ? '0.7' : '0.46'}
+                        />
+                        <line
+                          x1="40"
+                          y1="8"
+                          x2="40"
+                          y2="132"
+                          stroke={isLight ? '#FFE8F2' : '#FFF9FB'}
+                          strokeOpacity={isLight ? '0.96' : '0.84'}
+                          strokeWidth={isLight ? '1.2' : '0.95'}
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                ))}
+
+                {/* 6 Inner Pearlescent Chalice Petals */}
+                {INNER_PETAL_ANGLES.map((deg, idx) => (
+                  <div
+                    key={`inner-${deg}`}
+                    style={{
+                      bottom: '50%',
+                      left: '50%',
+                      marginLeft: '-26px',
+                      transformOrigin: '50% 100%',
+                      transformStyle: 'preserve-3d',
+                      transform: `rotateZ(${deg}deg)`,
+                    }}
+                    className="absolute h-[92px] w-[52px]"
+                  >
+                    <div
+                      ref={(el) => {
+                        innerPetalRefs.current[idx] = el;
+                      }}
+                      style={{
+                        transformOrigin: '50% 100%',
+                        transformStyle: 'preserve-3d',
+                        transform: 'translate3d(0, -14.5px, 11px) rotateX(34deg)',
+                      }}
+                      className="flex h-full w-full items-center justify-center will-change-transform"
+                    >
+                      <svg
+                        viewBox="0 0 60 100"
+                        fill="none"
+                        className={`h-full w-full overflow-visible ${
+                          isLight
+                            ? 'drop-shadow-[0_6px_14px_rgba(165,31,89,0.26)]'
+                            : 'drop-shadow-[0_6px_14px_rgba(214,51,132,0.28)]'
+                        }`}
+                      >
+                        <path
+                          d="M30 4 C44 24, 54 52, 44 80 C38 92, 33 96, 30 98 C27 96, 22 92, 16 80 C6 52, 16 24, 30 4 Z"
+                          fill="url(#reu-quartz-crystal)"
+                          stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
+                          strokeWidth={isLight ? '1.75' : '1.3'}
+                        />
+                        <path
+                          d="M30 6 C18 26, 12 48, 18 76 L30 48 Z"
+                          fill="url(#reu-petal-irid-a)"
+                        />
+                        <path
+                          d="M30 48 L42 76 C48 48, 42 26, 30 6 Z"
+                          fill={isLight ? 'rgba(112,13,59,0.32)' : 'rgba(104,16,58,0.3)'}
+                        />
+                        <polygon
+                          points="30,10 41,48 30,86 19,48"
+                          fill="url(#reu-petal-prism)"
+                          stroke={isLight ? 'rgba(255,214,232,0.92)' : 'rgba(255,240,246,0.68)'}
+                          strokeWidth={isLight ? '0.95' : '0.8'}
+                        />
+                        <polygon
+                          points="24,20 30,11 29,34 22,38"
+                          fill="#FFFFFF"
+                          fillOpacity={isLight ? '0.68' : '0.42'}
+                        />
+                        <line
+                          x1="30"
+                          y1="8"
+                          x2="30"
+                          y2="94"
+                          stroke={isLight ? '#FFE4F0' : '#FFF7FA'}
+                          strokeOpacity={isLight ? '0.94' : '0.82'}
+                          strokeWidth={isLight ? '1.05' : '0.88'}
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Subtle Soft Internal Rose Illumination Ember */}
+              <div
+                ref={flowerInnerGlowRef}
                 style={{
-                  bottom: '50%',
-                  left: '50%',
-                  marginLeft: '-31px',
-                  transformOrigin: '50% 100%',
-                  transformStyle: 'preserve-3d',
-                  transform: `rotateZ(${deg}deg) translateY(-20px) rotateX(46deg)`,
+                  transform: 'translateZ(18px)',
+                  background: isLight
+                    ? 'radial-gradient(circle, rgba(255,148,196,0.58) 0%, rgba(214,51,132,0.28) 52%, transparent 74%)'
+                    : 'radial-gradient(circle, rgba(255,168,210,0.52) 0%, rgba(214,51,132,0.26) 54%, transparent 76%)',
                 }}
-                className="absolute flex h-[112px] w-[62px] items-center justify-center will-change-transform"
+                className="pointer-events-none absolute h-28 w-28 rounded-full blur-lg will-change-transform"
+              />
+
+              {/* Moving Iridescent Specular Shimmer Across Core Facets */}
+              <div
+                ref={flowerShimmerRef}
+                style={{
+                  transform: 'translateZ(34px)',
+                  background: isLight
+                    ? 'conic-gradient(from 0deg, transparent 0deg, rgba(255,236,245,0.38) 28deg, transparent 64deg, transparent 180deg, rgba(255,255,255,0.28) 205deg, transparent 245deg)'
+                    : 'conic-gradient(from 0deg, transparent 0deg, rgba(255,244,248,0.36) 28deg, transparent 64deg, transparent 180deg, rgba(255,214,232,0.24) 205deg, transparent 245deg)',
+                }}
+                className="pointer-events-none absolute h-32 w-32 rounded-full blur-sm will-change-transform"
+              />
+
+              {/* Counter-Rotating Multi-Facet Luminous Rose-Quartz Jewel Core */}
+              <div
+                ref={flowerCoreRef}
+                style={{ transform: 'translateZ(30px)' }}
+                className="pointer-events-none absolute flex h-14 w-14 items-center justify-center will-change-transform"
               >
                 <svg
-                  viewBox="0 0 80 140"
+                  viewBox="0 0 64 64"
                   fill="none"
                   className={`h-full w-full overflow-visible ${
-                    isLight ? 'drop-shadow-[0_6px_14px_rgba(165,31,89,0.26)]' : ''
+                    isLight
+                      ? 'drop-shadow-[0_6px_16px_rgba(165,31,89,0.36)]'
+                      : 'drop-shadow-[0_6px_18px_rgba(230,72,148,0.42)]'
                   }`}
                 >
-                  <path
-                    d="M40 4 C58 28, 74 64, 62 104 C54 126, 45 134, 40 136 C35 134, 26 126, 18 104 C6 64, 22 28, 40 4 Z"
-                    fill="url(#reu-petal-glass)"
-                    stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-                    strokeWidth={isLight ? '1.9' : '1.25'}
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="24"
+                    fill={isLight ? 'rgba(214,51,132,0.3)' : 'rgba(230,72,148,0.34)'}
+                  />
+                  <polygon
+                    points="32,6 51,24 44,50 20,50 13,24"
+                    fill="url(#reu-quartz-crystal)"
+                    stroke={isLight ? '#700D3B' : '#FFF7FA'}
+                    strokeWidth={isLight ? '1.85' : '1.35'}
                     strokeLinejoin="round"
                   />
-                  {isLight && (
-                    <>
-                      {/* Brighter pink illuminated left facet & deep berry-rose right shadow cut */}
-                      <path
-                        d="M40 6 C26 30, 14 62, 22 96 L40 66 Z"
-                        fill="rgba(255,138,190,0.46)"
-                      />
-                      <path
-                        d="M40 66 L58 96 C66 64, 54 32, 40 6 Z"
-                        fill="rgba(112,13,59,0.34)"
-                      />
-                    </>
-                  )}
-                  {/* Central crystal ridge facet */}
                   <polygon
-                    points="40,12 56,64 40,126 24,64"
-                    fill="url(#reu-petal-prism)"
-                    stroke={isLight ? 'rgba(255,214,232,0.92)' : 'rgba(255,247,250,0.45)'}
-                    strokeWidth={isLight ? '1' : '0.6'}
+                    points="32,6 51,24 44,50 32,32"
+                    fill="rgba(104,16,58,0.34)"
                   />
-                  {isLight && (
-                    <polygon points="33,24 40,14 39,42 29,48" fill="#FFFFFF" fillOpacity="0.62" />
-                  )}
-                  <line
-                    x1="40"
-                    y1="8"
-                    x2="40"
-                    y2="132"
-                    stroke={isLight ? '#FFE4F0' : '#FFF9FB'}
-                    strokeOpacity={isLight ? '0.94' : '0.62'}
-                    strokeWidth={isLight ? '1.2' : '0.8'}
+                  <polygon
+                    points="32,13 43,32 32,49 21,32"
+                    fill={isLight ? '#FF94C4' : '#FFD4E8'}
+                    fillOpacity="0.9"
+                    stroke="#FFFFFF"
+                    strokeOpacity="0.88"
+                    strokeWidth="1"
                   />
-                </svg>
-              </div>
-            ))}
-
-            {/* 6 Inner Pearlescent Chalice Petals */}
-            {INNER_PETAL_ANGLES.map((deg, idx) => (
-              <div
-                key={`inner-${deg}`}
-                ref={(el) => {
-                  innerPetalRefs.current[idx] = el;
-                }}
-                style={{
-                  bottom: '50%',
-                  left: '50%',
-                  marginLeft: '-23px',
-                  transformOrigin: '50% 100%',
-                  transformStyle: 'preserve-3d',
-                  transform: `rotateZ(${deg}deg) translateY(-14px) rotateX(38deg) translateZ(10px)`,
-                }}
-                className="absolute flex h-[80px] w-[46px] items-center justify-center will-change-transform"
-              >
-                <svg
-                  viewBox="0 0 60 100"
-                  fill="none"
-                  className={`h-full w-full overflow-visible ${
-                    isLight ? 'drop-shadow-[0_4px_12px_rgba(165,31,89,0.24)]' : ''
-                  }`}
-                >
+                  {/* Crisp 4-point specular glint star inside jewel */}
                   <path
-                    d="M30 4 C44 24, 54 52, 44 80 C38 92, 33 96, 30 98 C27 96, 22 92, 16 80 C6 52, 16 24, 30 4 Z"
-                    fill="url(#reu-quartz-crystal)"
-                    stroke={isLight ? '#700D3B' : 'url(#reu-rose-gold)'}
-                    strokeWidth={isLight ? '1.75' : '1.15'}
-                  />
-                  {isLight && (
-                    <>
-                      <path d="M30 6 C18 26, 12 48, 18 76 L30 48 Z" fill="rgba(255,138,190,0.44)" />
-                      <path d="M30 48 L42 76 C48 48, 42 26, 30 6 Z" fill="rgba(112,13,59,0.34)" />
-                      <polygon
-                        points="30,10 41,48 30,86 19,48"
-                        fill="url(#reu-petal-prism)"
-                        stroke="rgba(255,214,232,0.9)"
-                        strokeWidth="0.9"
-                      />
-                      <polygon points="24,20 30,11 29,34 22,38" fill="#FFFFFF" fillOpacity="0.6" />
-                    </>
-                  )}
-                  <line
-                    x1="30"
-                    y1="8"
-                    x2="30"
-                    y2="94"
-                    stroke={isLight ? '#FFE4F0' : '#FFF7FA'}
-                    strokeOpacity={isLight ? '0.94' : '0.65'}
-                    strokeWidth={isLight ? '1.05' : '0.7'}
+                    d="M32 21 L34.2 29.8 L43 32 L34.2 34.2 L32 43 L29.8 34.2 L21 32 L29.8 29.8 Z"
+                    fill="#FFFFFF"
+                    fillOpacity="0.96"
                   />
                 </svg>
               </div>
-            ))}
-
-            {/* Glowing Luminous Rose-Quartz Jewel Core */}
-            <div
-              ref={flowerCoreRef}
-              style={{ transform: 'translateZ(30px)' }}
-              className="relative flex h-12 w-12 items-center justify-center will-change-transform"
-            >
-              <svg
-                viewBox="0 0 64 64"
-                fill="none"
-                className={`h-full w-full overflow-visible ${
-                  isLight ? 'drop-shadow-[0_6px_14px_rgba(165,31,89,0.34)]' : ''
-                }`}
-              >
-                <circle cx="32" cy="32" r="22" fill={isLight ? 'rgba(214,51,132,0.28)' : 'rgba(216,170,184,0.34)'} />
-                <polygon
-                  points="32,8 49,24 44,48 20,48 15,24"
-                  fill="url(#reu-quartz-crystal)"
-                  stroke={isLight ? '#700D3B' : '#FFF7FA'}
-                  strokeWidth={isLight ? '1.85' : '1.2'}
-                  strokeLinejoin="round"
-                />
-                {isLight && (
-                  <polygon points="32,8 49,24 44,48 32,32" fill="rgba(112,13,59,0.34)" />
-                )}
-                <polygon
-                  points="32,16 41,32 32,46 23,32"
-                  fill={isLight ? '#FF85B8' : '#FFE6F0'}
-                  fillOpacity={isLight ? '0.86' : '0.78'}
-                  stroke={isLight ? '#FFFFFF' : 'none'}
-                  strokeWidth="0.95"
-                />
-                <circle cx="30" cy="24" r="2.8" fill="#FFFFFF" />
-              </svg>
             </div>
           </div>
         </div>

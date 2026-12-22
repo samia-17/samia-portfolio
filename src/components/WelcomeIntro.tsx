@@ -3,55 +3,97 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ASSETS, getProfile, UI_COPY } from '../data/portfolioData';
 import { usePreferences } from '../context/PreferencesContext';
 
-const WELCOME_LETTERS = [
-  { char: 'W', x: '-42vw', y: '-34vh', rotate: -34, rotateX: 35, scale: 0.35 },
-  { char: 'E', x: '-22vw', y: '-42vh', rotate: 24, rotateY: -35, scale: 0.42 },
-  { char: 'L', x: '-36vw', y: '34vh', rotate: -26, rotateX: -30, scale: 0.4 },
-  { char: 'C', x: '2vw', y: '-42vh', rotate: 18, rotateY: 25, scale: 0.48 },
-  { char: 'O', x: '-6vw', y: '40vh', rotate: -22, rotateX: 30, scale: 0.44 },
-  { char: 'M', x: '30vw', y: '-32vh', rotate: 28, rotateY: -30, scale: 0.4 },
-  { char: 'E', x: '42vw', y: '32vh', rotate: -30, rotateX: -28, scale: 0.35 },
-] as const;
+interface AmbientStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  phase: number;
+  tone: 'rose' | 'lavender' | 'pearl';
+}
 
-const WELCOME_BOKEH = [
-  { x: '16%', y: '24%', delay: 0.2, duration: 2.8 },
-  { x: '28%', y: '72%', delay: 0.35, duration: 2.6 },
-  { x: '46%', y: '18%', delay: 0.28, duration: 2.9 },
-  { x: '64%', y: '80%', delay: 0.4, duration: 2.5 },
-  { x: '78%', y: '28%', delay: 0.25, duration: 2.7 },
-  { x: '86%', y: '64%', delay: 0.42, duration: 2.6 },
-] as const;
+function WelcomeSkyCanvas({ reduced }: { reduced: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-const LOGO_ASSEMBLING_PIECES = [
-  {
-    id: 'top-crest',
-    fromClip: 'inset(0% 18% 58% 18%)',
-    toClip: 'inset(0% 0% 50% 0%)',
-    initial: { x: 0, y: -42, scale: 0.65, rotate: 0 },
-    delay: 0.05,
-  },
-  {
-    id: 'left-wing',
-    fromClip: 'inset(22% 58% 22% 0%)',
-    toClip: 'inset(18% 50% 18% 0%)',
-    initial: { x: -48, y: 0, scale: 0.72, rotate: -12 },
-    delay: 0.22,
-  },
-  {
-    id: 'right-wing',
-    fromClip: 'inset(22% 0% 22% 58%)',
-    toClip: 'inset(18% 0% 18% 50%)',
-    initial: { x: 48, y: 0, scale: 0.72, rotate: 12 },
-    delay: 0.34,
-  },
-  {
-    id: 'bottom-base',
-    fromClip: 'inset(58% 15% 0% 15%)',
-    toClip: 'inset(50% 0% 0% 0%)',
-    initial: { x: 0, y: 40, scale: 0.68, rotate: 0 },
-    delay: 0.48,
-  },
-] as const;
+  useEffect(() => {
+    if (reduced) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const tones: Array<'rose' | 'lavender' | 'pearl'> = ['rose', 'lavender', 'pearl'];
+
+    const stars: AmbientStar[] = Array.from({ length: 42 }, (_, i) => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: -0.06 - Math.random() * 0.18,
+      size: 0.9 + Math.random() * 1.45,
+      alpha: 0.24 + Math.random() * 0.52,
+      phase: Math.random() * Math.PI * 2,
+      tone: tones[i % tones.length],
+    }));
+
+    let clock = 0;
+
+    const render = () => {
+      rafId = window.requestAnimationFrame(render);
+      clock += 0.03;
+
+      const cw = window.innerWidth;
+      const ch = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      for (let i = 0; i < stars.length; i += 1) {
+        const s = stars[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        if (s.y < -8) {
+          s.y = ch + 8;
+          s.x = Math.random() * cw;
+        }
+        const twinkle = 0.55 + 0.45 * Math.sin(clock * 1.5 + s.phase);
+        const alpha = s.alpha * twinkle;
+        const rgb =
+          s.tone === 'pearl'
+            ? '255,245,248'
+            : s.tone === 'lavender'
+              ? '196,181,253'
+              : '216,170,184';
+        ctx.fillStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [reduced]);
+
+  if (reduced) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full"
+    />
+  );
+}
 
 export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
   const { lang } = usePreferences();
@@ -60,8 +102,8 @@ export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
   const reduced = useReducedMotion();
 
   const [visible, setVisible] = useState(true);
-  const [logoAssembling, setLogoAssembling] = useState(false);
-  const [logoSettled, setLogoSettled] = useState(!!reduced);
+  const [emblemActive, setEmblemActive] = useState(!!reduced);
+  const [curtainPeeling, setCurtainPeeling] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -73,19 +115,18 @@ export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     if (reduced) {
-      setLogoAssembling(true);
-      setLogoSettled(true);
+      setEmblemActive(true);
       const timer = window.setTimeout(dismiss, 850);
       return () => window.clearTimeout(timer);
     }
 
-    const assembleTimer = window.setTimeout(() => setLogoAssembling(true), 1050);
-    const settleTimer = window.setTimeout(() => setLogoSettled(true), 2350);
-    const exitTimer = window.setTimeout(dismiss, 4500);
+    const emblemTimer = window.setTimeout(() => setEmblemActive(true), 820);
+    const peelTimer = window.setTimeout(() => setCurtainPeeling(true), 2150);
+    const exitTimer = window.setTimeout(dismiss, 2850);
 
     return () => {
-      window.clearTimeout(assembleTimer);
-      window.clearTimeout(settleTimer);
+      window.clearTimeout(emblemTimer);
+      window.clearTimeout(peelTimer);
       window.clearTimeout(exitTimer);
     };
   }, [reduced]);
@@ -96,103 +137,53 @@ export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
         <motion.div
           key="welcome-intro"
           initial={{ opacity: 1, scale: 1 }}
+          animate={
+            !reduced && curtainPeeling
+              ? {
+                  opacity: 0.94,
+                  scale: 1.02,
+                }
+              : { opacity: 1, scale: 1 }
+          }
           exit={
             reduced
               ? { opacity: 0 }
-              : { opacity: 0, scale: 1.03, filter: 'blur(4px)' }
+              : {
+                  opacity: 0,
+                  scale: 1.05,
+                  clipPath: 'circle(0% at 86% 14%)',
+                }
           }
-          transition={{ duration: reduced ? 0.2 : 0.6, ease: [0.16, 1, 0.3, 1] }}
-          style={{ perspective: '1100px' }}
+          transition={{ duration: reduced ? 0.2 : 0.72, ease: [0.16, 1, 0.3, 1] }}
           role="status"
           aria-label="Welcome"
-          className="pointer-events-none fixed inset-0 z-[112] flex flex-col items-center justify-center overflow-hidden bg-[#050406] px-4 text-center"
+          className="pointer-events-none fixed inset-0 z-[112] flex flex-col items-center justify-center overflow-hidden bg-[#120f15] px-4 text-center"
         >
-          <div className="bg-architectural-grid pointer-events-none absolute inset-0 opacity-40" />
+          <div className="bg-architectural-grid pointer-events-none absolute inset-0 opacity-28" />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(169,111,130,0.16)_0%,rgba(36,35,38,0.45)_44%,#050406_88%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(169,111,130,0.28)_0%,rgba(196,181,253,0.12)_36%,rgba(28,25,32,0.52)_62%,#120f15_95%)]"
           />
+
+          <WelcomeSkyCanvas reduced={!!reduced} />
 
           <button
             type="button"
             onClick={dismiss}
-            className="pointer-events-auto absolute top-5 end-5 z-20 rounded-full border border-[#A96F82]/45 bg-[#130f16]/85 px-3.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#D8AAB8] uppercase backdrop-blur-md transition-colors hover:border-[#D8AAB8] hover:text-[#F5EEF0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8AAB8]"
+            className="pointer-events-auto absolute top-5 end-5 z-40 rounded-full bg-[#1a1520]/80 px-4 py-1.5 font-mono text-[11px] font-semibold tracking-[0.1em] text-[#E6C2CE] uppercase backdrop-blur-md transition-all hover:bg-[#2a2030] hover:text-[#FFF5F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D8AAB8]"
           >
             {copy.skipLabel}
           </button>
 
-          {!reduced && (
-            <motion.svg
-              aria-hidden="true"
-              viewBox="0 0 600 600"
-              fill="none"
-              initial={{ opacity: 0, scale: 0.85, rotate: -18 }}
-              animate={{ opacity: [0, 0.42, 0.26], scale: 1, rotate: 24 }}
-              transition={{ duration: 4.3, ease: 'easeOut' }}
-              className="pointer-events-none absolute h-[480px] w-[480px] sm:h-[640px] sm:w-[640px]"
-            >
-              <circle
-                cx="300"
-                cy="300"
-                r="245"
-                stroke="#A96F82"
-                strokeOpacity="0.28"
-                strokeDasharray="4 10"
-              />
-              <circle cx="300" cy="300" r="185" stroke="#D8AAB8" strokeOpacity="0.2" />
-              <circle
-                cx="300"
-                cy="300"
-                r="125"
-                stroke="#A96F82"
-                strokeOpacity="0.18"
-                strokeDasharray="2 6"
-              />
-              <line x1="55" y1="300" x2="545" y2="300" stroke="#D8AAB8" strokeOpacity="0.12" />
-              <line x1="300" y1="55" x2="300" y2="545" stroke="#D8AAB8" strokeOpacity="0.12" />
-            </motion.svg>
-          )}
-
-          {!reduced && (
-            <>
-              <motion.div
-                aria-hidden="true"
-                initial={{ x: '-120%', opacity: 0 }}
-                animate={{ x: '160%', opacity: [0, 0.85, 0] }}
-                transition={{ duration: 2.1, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="pointer-events-none absolute top-[22%] left-0 h-px w-[58vw] -rotate-12 bg-gradient-to-r from-transparent via-[#D8AAB8] to-transparent"
-              />
-              <motion.div
-                aria-hidden="true"
-                initial={{ x: '140%', opacity: 0 }}
-                animate={{ x: '-140%', opacity: [0, 0.68, 0] }}
-                transition={{ duration: 2.3, delay: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                className="pointer-events-none absolute right-0 bottom-[26%] h-px w-[52vw] -rotate-12 bg-gradient-to-r from-transparent via-[#A96F82] to-transparent"
-              />
-            </>
-          )}
-
-          {!reduced &&
-            WELCOME_BOKEH.map((dot, idx) => (
-              <motion.span
-                key={idx}
-                aria-hidden="true"
-                style={{ left: dot.x, top: dot.y }}
-                initial={{ opacity: 0, scale: 0 }}
-                animate={{ opacity: [0, 0.8, 0], y: [12, -26], scale: [0.6, 1.2, 0.5] }}
-                transition={{ duration: dot.duration, delay: dot.delay }}
-                className="pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-[#D8AAB8] shadow-[0_0_10px_#D8AAB8] will-change-transform"
-              />
-            ))}
-
+          {/* Illustrated Portrait Ambient Backdrop */}
           <motion.div
             aria-hidden="true"
-            initial={reduced ? { opacity: 0.85 } : { opacity: 0, scale: 1.05 }}
-            animate={{ opacity: 0.82, scale: 1 }}
-            transition={{ duration: reduced ? 0 : 1.4, ease: [0.16, 1, 0.3, 1] }}
+            initial={reduced ? { opacity: 0.75 } : { opacity: 0, scale: 1.05 }}
+            animate={{ opacity: 0.72, scale: 1 }}
+            transition={{ duration: reduced ? 0 : 1.5, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none absolute inset-0 flex items-center justify-center md:justify-end md:pr-[7%] lg:pr-[10%]"
           >
-            <div className="pointer-events-none absolute h-96 w-96 rounded-full bg-[radial-gradient(circle_at_center,rgba(169,111,130,0.38)_0%,rgba(216,170,184,0.12)_48%,transparent_74%)] sm:h-[480px] sm:w-[480px]" />
+            <div className="pointer-events-none absolute h-96 w-96 rounded-full bg-[radial-gradient(circle_at_center,rgba(169,111,130,0.34)_0%,rgba(216,170,184,0.1)_48%,transparent_74%)] sm:h-[480px] sm:w-[480px]" />
             <picture className="relative flex h-[84vh] max-h-[760px] items-center justify-center">
               <source srcSet={profile.illustratedPortraitWebpUrl} type="image/webp" />
               <img
@@ -205,9 +196,9 @@ export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
                 referrerPolicy="no-referrer"
                 style={{
                   maskImage:
-                    'radial-gradient(ellipse 78% 84% at 50% 46%, black 56%, transparent 98%)',
+                    'radial-gradient(ellipse 78% 84% at 50% 46%, black 54%, transparent 98%)',
                   WebkitMaskImage:
-                    'radial-gradient(ellipse 78% 84% at 50% 46%, black 56%, transparent 98%)',
+                    'radial-gradient(ellipse 78% 84% at 50% 46%, black 54%, transparent 98%)',
                 }}
                 className="relative h-full w-auto object-contain"
               />
@@ -216,185 +207,158 @@ export function WelcomeIntro({ onComplete }: { onComplete: () => void }) {
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,4,6,0.22)_18%,rgba(5,4,6,0.84)_92%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(18,15,21,0.12)_18%,rgba(18,15,21,0.78)_92%)]"
           />
 
+          {/* Centerpiece Stage: Horizon Aperture WELCOME + SA Circular Iris */}
           <div className="relative z-10 flex max-w-full flex-col items-center">
-            <div
-              aria-label="WELCOME"
-              dir="ltr"
-              className="font-welcome flex flex-nowrap items-center justify-center gap-1.5 text-[clamp(2.85rem,10.5vw,7.4rem)] font-bold leading-none tracking-[0.08em] text-[#F5EEF0] uppercase drop-shadow-[0_10px_36px_rgba(0,0,0,0.92)] sm:gap-3 sm:tracking-[0.14em]"
-            >
-              {WELCOME_LETTERS.map((item, idx) => (
+            {/* Horizon Masked Architectural WELCOME Typography */}
+            <div className="relative overflow-hidden px-3 py-1">
+              <motion.div
+                aria-label="WELCOME"
+                dir="ltr"
+                initial={
+                  reduced
+                    ? {
+                        opacity: 1,
+                        y: 0,
+                        letterSpacing: '0.16em',
+                        clipPath: 'inset(0% 0% 0% 0%)',
+                      }
+                    : {
+                        opacity: 0,
+                        y: 34,
+                        letterSpacing: '0.46em',
+                        clipPath: 'inset(100% 0% 0% 0%)',
+                      }
+                }
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  letterSpacing: '0.16em',
+                  clipPath: 'inset(0% 0% 0% 0%)',
+                }}
+                transition={{
+                  duration: reduced ? 0 : 1.05,
+                  delay: 0.22,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="font-welcome brand-gradient-text relative whitespace-nowrap text-[clamp(2.6rem,9.8vw,6.8rem)] font-bold leading-none uppercase drop-shadow-[0_12px_38px_rgba(0,0,0,0.92)]"
+              >
+                WELCOME
+              </motion.div>
+
+              {/* Specular Rose-Chrome Light Sweep Passing Across WELCOME */}
+              {!reduced && (
                 <motion.span
-                  key={`${item.char}-${idx}`}
-                  initial={
-                    reduced
-                      ? { opacity: 1, x: 0, y: 0, rotate: 0, rotateX: 0, rotateY: 0, scale: 1 }
-                      : {
-                          opacity: 0,
-                          x: item.x,
-                          y: item.y,
-                          rotate: item.rotate,
-                          rotateX: 'rotateX' in item ? item.rotateX : 0,
-                          rotateY: 'rotateY' in item ? item.rotateY : 0,
-                          scale: item.scale,
-                        }
-                  }
-                  animate={{
-                    opacity: 1,
-                    x: 0,
-                    y: 0,
-                    rotate: 0,
-                    rotateX: 0,
-                    rotateY: 0,
-                    scale: 1,
-                  }}
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : {
-                          type: 'spring',
-                          stiffness: 125,
-                          damping: 15,
-                          mass: 0.85,
-                          delay: 0.16 + idx * 0.075,
-                        }
-                  }
-                  className="inline-block will-change-transform"
-                >
-                  {item.char}
-                </motion.span>
-              ))}
+                  aria-hidden="true"
+                  initial={{ x: '-120%', opacity: 0 }}
+                  animate={{ x: '140%', opacity: [0, 0.85, 0] }}
+                  transition={{ duration: 0.95, delay: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-[#FFF7FA]/45 to-transparent blur-[2px]"
+                />
+              )}
             </div>
 
-            <div className="mt-7 flex flex-col items-center sm:mt-9">
-              <div className="relative flex h-36 w-36 items-center justify-center sm:h-44 sm:w-44 md:h-48 md:w-48">
+            {/* Expanding Horizon Laser Anchor Line */}
+            <div className="relative mt-2 h-[1.5px] w-[min(78vw,460px)] overflow-visible">
+              <motion.span
+                aria-hidden="true"
+                initial={reduced ? { scaleX: 1, opacity: 0.65 } : { scaleX: 0, opacity: 0 }}
+                animate={{ scaleX: 1, opacity: [0, 1, 0.62] }}
+                transition={{ duration: reduced ? 0 : 1.05, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="block h-full w-full origin-center rounded-full bg-gradient-to-r from-transparent via-[#E6C2CE] via-50% to-transparent shadow-[0_0_16px_rgba(216,170,184,0.65)]"
+              />
+            </div>
+
+            {/* SA Emblem */}
+            <div className="mt-7 flex flex-col items-center sm:mt-8">
+              <div
+                dir="ltr"
+                className="relative flex h-36 w-36 items-center justify-center sm:h-44 sm:w-44 md:h-48 md:w-48"
+              >
+                {/* Ambient Halo Pulse */}
                 <motion.div
                   aria-hidden="true"
-                  initial={{ opacity: 0, scale: 0.4 }}
+                  initial={{ opacity: 0, scale: 0.45 }}
                   animate={
-                    logoAssembling
-                      ? { opacity: [0, 0.85, 0.45], scale: [0.4, 1.2, 1] }
+                    emblemActive
+                      ? { opacity: [0, 0.88, 0.52], scale: [0.45, 1.18, 1] }
                       : { opacity: 0 }
                   }
-                  transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                  className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle_at_center,rgba(169,111,130,0.58)_0%,rgba(216,170,184,0.12)_48%,transparent_72%)]"
+                  transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
+                  className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle_at_center,rgba(169,111,130,0.52)_0%,rgba(196,181,253,0.18)_48%,transparent_72%)] blur-md"
                 />
 
-                {!reduced && logoAssembling && (
-                  <>
-                    <motion.div
-                      aria-hidden="true"
-                      initial={{ opacity: 0, scale: 0.72, rotate: -55 }}
-                      animate={{ opacity: [0, 0.85, 0.45], scale: 1.08, rotate: 60 }}
-                      transition={{ duration: 2.1, ease: [0.16, 1, 0.3, 1] }}
-                      className="pointer-events-none absolute inset-0 rounded-full border border-dashed border-[#D8AAB8]/55"
+                {/* Orbital Flight Ring Sweeping Once Around Crest */}
+                {!reduced && emblemActive && (
+                  <motion.svg
+                    aria-hidden="true"
+                    viewBox="0 0 180 180"
+                    fill="none"
+                    initial={{ opacity: 0, rotate: -90, scale: 0.85 }}
+                    animate={{ opacity: [0, 0.85, 0.45], rotate: 45, scale: 1 }}
+                    transition={{ duration: 1.15, ease: [0.16, 1, 0.3, 1] }}
+                    className="pointer-events-none absolute -inset-2.5 h-[calc(100%+20px)] w-[calc(100%+20px)]"
+                  >
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r="84"
+                      stroke="url(#introRingGrad)"
+                      strokeWidth="1"
+                      strokeDasharray="6 10"
                     />
-                    <motion.div
-                      aria-hidden="true"
-                      initial={{ y: '-40%', opacity: 0 }}
-                      animate={{ y: '140%', opacity: [0, 0.95, 0] }}
-                      transition={{ duration: 1.25, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                      className="pointer-events-none absolute inset-x-2 top-0 z-30 h-[2px] bg-gradient-to-r from-transparent via-[#D8AAB8] to-transparent shadow-[0_0_16px_3px_rgba(216,170,184,0.65)]"
-                    />
-                  </>
+                    <defs>
+                      <linearGradient id="introRingGrad" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#FFF5F8" stopOpacity="0.9" />
+                        <stop offset="50%" stopColor="#D8AAB8" stopOpacity="0.55" />
+                        <stop offset="100%" stopColor="#C4B5FD" stopOpacity="0.1" />
+                      </linearGradient>
+                    </defs>
+                  </motion.svg>
                 )}
 
                 {logoFailed ? (
                   <span
                     aria-label="Samia Hassan logo"
-                    className="relative z-10 inline-flex h-28 w-28 items-center justify-center rounded-full border border-[#A96F82]/45 bg-[#130f16] font-display text-3xl font-bold text-[#D8AAB8]"
+                    className="relative z-10 inline-flex h-28 w-28 items-center justify-center font-display text-3xl font-bold text-[#D8AAB8]"
                   >
                     SH
                   </span>
                 ) : (
-                  <>
-                    <motion.div
-                      initial={{ opacity: reduced ? 1 : 0, scale: reduced ? 1 : 0.98 }}
-                      animate={{ opacity: logoSettled ? 1 : 0, scale: 1 }}
-                      transition={{ duration: 0.35, ease: 'easeOut' }}
-                      className="relative z-20 h-full w-full"
-                    >
-                      <picture className="block h-full w-full">
-                        <source srcSet={ASSETS.approvedLogoWebp} type="image/webp" />
-                        <img
-                          src={ASSETS.approvedLogoPng}
-                          alt="Samia Hassan logo"
-                          width={320}
-                          height={320}
-                          fetchPriority="high"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          onError={() => setLogoFailed(true)}
-                          className="h-full w-full object-contain text-transparent drop-shadow-[0_0_26px_rgba(216,170,184,0.32)] select-none"
-                        />
-                      </picture>
-                    </motion.div>
-
-                    {!reduced &&
-                      !logoSettled &&
-                      LOGO_ASSEMBLING_PIECES.map((piece) => (
-                        <motion.div
-                          key={piece.id}
-                          aria-hidden="true"
-                          initial={{
-                            opacity: 0,
-                            clipPath: piece.fromClip,
-                            x: piece.initial.x,
-                            y: piece.initial.y,
-                            scale: piece.initial.scale,
-                            rotate: piece.initial.rotate,
-                          }}
-                          animate={
-                            logoAssembling
-                              ? {
-                                  opacity: 1,
-                                  clipPath: piece.toClip,
-                                  x: 0,
-                                  y: 0,
-                                  scale: 1,
-                                  rotate: 0,
-                                }
-                              : { opacity: 0 }
-                          }
-                          transition={{
-                            duration: 0.72,
-                            delay: piece.delay,
-                            ease: [0.16, 1, 0.3, 1],
-                          }}
-                          className="pointer-events-none absolute inset-0 z-10 will-change-transform"
-                        >
-                          <picture className="block h-full w-full">
-                            <source srcSet={ASSETS.approvedLogoWebp} type="image/webp" />
-                            <img
-                              src={ASSETS.approvedLogoPng}
-                              alt=""
-                              width={320}
-                              height={320}
-                              fetchPriority="high"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              draggable={false}
-                              onError={() => setLogoFailed(true)}
-                              className="h-full w-full object-contain text-transparent select-none"
-                            />
-                          </picture>
-                        </motion.div>
-                      ))}
-                  </>
+                  <motion.div
+                    initial={
+                      reduced
+                        ? { opacity: 1, scale: 1, clipPath: 'circle(75% at 50% 50%)' }
+                        : { opacity: 0, scale: 0.84, clipPath: 'circle(0% at 50% 50%)' }
+                    }
+                    animate={
+                      emblemActive
+                        ? { opacity: 1, scale: 1, clipPath: 'circle(75% at 50% 50%)' }
+                        : { opacity: 0, scale: 0.84, clipPath: 'circle(0% at 50% 50%)' }
+                    }
+                    transition={{ duration: reduced ? 0 : 0.92, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative z-20 h-full w-full will-change-transform"
+                  >
+                    <picture className="block h-full w-full">
+                      <source srcSet={ASSETS.approvedLogoWebp} type="image/webp" />
+                      <img
+                        src={ASSETS.approvedLogoPng}
+                        alt="Samia Hassan logo"
+                        width={320}
+                        height={320}
+                        fetchPriority="high"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        onError={() => setLogoFailed(true)}
+                        className="h-full w-full object-contain text-transparent drop-shadow-[0_0_26px_rgba(216,170,184,0.38)] select-none"
+                      />
+                    </picture>
+                  </motion.div>
                 )}
               </div>
-
-              <motion.p
-                initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                animate={logoAssembling ? { opacity: 1, y: 0 } : { opacity: 0 }}
-                transition={{ duration: 0.6, delay: 0.55 }}
-                className="mt-4 font-mono text-xs font-medium tracking-[0.24em] text-[#D2C3C9]/90 uppercase"
-              >
-                Aviation × AI × Data
-              </motion.p>
             </div>
           </div>
         </motion.div>

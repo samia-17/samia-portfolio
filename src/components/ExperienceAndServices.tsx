@@ -8,6 +8,7 @@ import {
   HighlightDurationText,
   MagneticWrap,
   RippleSurface,
+  ScrollKineticCard,
   SectionHeading,
   TiltCard3D,
   useIsDesktop,
@@ -154,6 +155,8 @@ export function ExperienceSection() {
     restDelta: 0.001,
   });
   const railBeaconPos = useTransform(railProgress, [0, 1], ['0%', '100%']);
+  const leftCardY = useTransform(railProgress, [0, 1], [22, -14]);
+  const rightCardY = useTransform(railProgress, [0, 1], [-8, 20]);
 
   return (
     <section
@@ -196,25 +199,21 @@ export function ExperienceSection() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2" style={{ perspective: '1100px' }}>
-          {items.map((exp, idx) => {
-            const xOffset = isDesktop ? (idx === 0 ? -42 : 42) * (isRtl ? -1 : 1) : 0;
-            const yRot = isDesktop ? (idx === 0 ? 6 : -6) * (isRtl ? -1 : 1) : 0;
-            return (
-              <motion.div
-                key={exp.id}
-                initial={
-                  reduced
-                    ? { opacity: 1 }
-                    : { opacity: 0, x: xOffset, y: isDesktop ? 16 : 26, rotateY: yRot, scale: 0.95 }
-                }
-                whileInView={{ opacity: 1, x: 0, y: 0, rotateY: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.14 }}
-                transition={{ duration: 0.58, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
+          {items.map((exp, idx) => (
+            <motion.div
+              key={exp.id}
+              style={!reduced && isDesktop ? { y: idx === 0 ? leftCardY : rightCardY } : undefined}
+              className="h-full will-change-transform"
+            >
+              <ScrollKineticCard
+                variant={idx === 0 ? 'precision-left' : 'precision-right'}
+                delayMs={idx * 85}
+                className="h-full"
               >
                 <ExperienceCard exp={exp} index={idx} />
-              </motion.div>
-            );
-          })}
+              </ScrollKineticCard>
+            </motion.div>
+          ))}
         </div>
       </div>
     </section>
@@ -381,8 +380,6 @@ function ServiceVisual({ index }: { index: string }) {
 
 function ServiceScrollWrapper({
   idx,
-  isRtl,
-  reduced,
   children,
 }: {
   idx: number;
@@ -390,36 +387,18 @@ function ServiceScrollWrapper({
   reduced: boolean;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ['start 96%', 'center 55%'],
-  });
-  const smooth = useSpring(scrollYProgress, { stiffness: 125, damping: 24, restDelta: 0.001 });
-  const rotateX = useTransform(smooth, [0, 1], [14, 0]);
-  const rotateY = useTransform(smooth, [0, 1], [(idx % 2 === 0 ? 5.5 : -5.5) * (isRtl ? -1 : 1), 0]);
-  const y = useTransform(smooth, [0, 1], [42, 0]);
-  const scale = useTransform(smooth, [0, 1], [0.92, 1]);
-
   return (
-    <div ref={ref} style={{ perspective: '1100px' }} className="h-full">
-      <motion.div
-        style={
-          reduced
-            ? undefined
-            : {
-                rotateX,
-                rotateY,
-                y,
-                scale,
-                transformOrigin: '50% 65%',
-                transformPerspective: 1100,
-              }
-        }
-        className="h-full will-change-transform"
+    <div
+      data-cu-parallax={idx % 2 === 0 ? '-0.028' : '0.028'}
+      className="h-full will-change-transform"
+    >
+      <div
+        data-cu-reveal={idx % 2 === 0 ? 'precision-left' : 'precision-right'}
+        style={{ '--cu-delay': `${Math.min(idx * 80, 240)}ms` } as React.CSSProperties}
+        className="h-full"
       >
         {children}
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -461,17 +440,17 @@ export function ServicesSection({ onOpenPricing }: { onOpenPricing?: () => void 
                 reduced={reduced}
               >
                 <TiltCard3D maxTilt={3.5} className="h-full">
-                  <motion.article
-                    initial={reduced ? { opacity: 1 } : { opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true, amount: 0.1 }}
-                    transition={{ duration: 0.45, delay: idx * 0.06 }}
+                  <article
                     data-testid={`service-card-${service.id}`}
-                    className="hover-gradient-border group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-[border-color,box-shadow] duration-200 hover:border-[var(--accent-secondary)] hover:shadow-[0_16px_36px_-14px_var(--accent-glow)] sm:p-6"
+                    className="hover-gradient-border metallic-card-sweep group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-[border-color,box-shadow] duration-200 hover:border-[var(--accent-secondary)] hover:shadow-[0_16px_36px_-14px_var(--accent-glow)] sm:p-6"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[var(--lavender-accent)]/55 to-transparent opacity-70"
+                    />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-12 -end-12 h-28 w-28 rounded-full bg-[radial-gradient(circle,var(--accent-glow)_0%,transparent_72%)] opacity-35 transition-opacity duration-300 group-hover:opacity-65"
+                      className="pointer-events-none absolute -top-12 -end-12 h-28 w-28 rounded-full bg-[radial-gradient(circle,var(--accent-glow)_0%,var(--lavender-glow)_48%,transparent_72%)] opacity-35 transition-opacity duration-300 group-hover:opacity-70"
                     />
 
                     <div>
@@ -527,14 +506,14 @@ export function ServicesSection({ onOpenPricing }: { onOpenPricing?: () => void 
                         </span>
                       ))}
                     </div>
-                  </motion.article>
+                  </article>
                 </TiltCard3D>
               </ServiceScrollWrapper>
             );
           })}
         </div>
 
-        <div className="mt-7 flex justify-center sm:mt-8">
+        <div data-cu-reveal="editorial-line" className="mt-7 flex justify-center sm:mt-8">
           <MagneticWrap strength={0.14}>
             <RippleSurface className="rounded-full">
               <button
