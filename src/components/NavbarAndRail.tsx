@@ -20,514 +20,6 @@ import { UI_COPY } from '../data/portfolioData';
 import type { SkillTabId } from '../types/portfolio';
 import { BrandLogo } from './MotionPrimitives';
 
-function AirwayJetGlyph({
-  className = '',
-  isDark = true,
-  uid = 'nav',
-}: {
-  className?: string;
-  isDark?: boolean;
-  uid?: string;
-}) {
-  const hullId = `airwayHull-${uid}`;
-  const wingId = `airwayWing-${uid}`;
-  const canopyId = `airwayCanopy-${uid}`;
-  const plumeId = `airwayPlume-${uid}`;
-
-  return (
-    <svg
-      viewBox="0 0 60 28"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={hullId} x1="6" y1="14" x2="58" y2="14" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isDark ? '#8F4C63' : '#5E2438'} />
-          <stop offset="48%" stopColor={isDark ? '#F3D9E2' : '#A95D77'} />
-          <stop offset="86%" stopColor={isDark ? '#FFFFFF' : '#733248'} />
-          <stop offset="100%" stopColor={isDark ? '#D8AAB8' : '#4C1B2D'} />
-        </linearGradient>
-        <linearGradient id={wingId} x1="16" y1="2" x2="36" y2="26" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isDark ? '#C896A8' : '#7A354E'} />
-          <stop offset="50%" stopColor={isDark ? '#FFF5F8' : '#C27A92'} />
-          <stop offset="100%" stopColor={isDark ? '#C4B5FD' : '#6D2C43'} />
-        </linearGradient>
-        <linearGradient id={canopyId} x1="38" y1="12" x2="49" y2="16" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#140B20" />
-          <stop offset="100%" stopColor={isDark ? '#C4B5FD' : '#9D536C'} />
-        </linearGradient>
-        <linearGradient id={plumeId} x1="0" y1="14" x2="12" y2="14" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={isDark ? '#C4B5FD' : '#9D536C'} stopOpacity="0" />
-          <stop offset="100%" stopColor={isDark ? '#FFF5F8' : '#D8AAB8'} stopOpacity="0.95" />
-        </linearGradient>
-      </defs>
-
-      {/* Supersonic Twin Engine Plumes */}
-      <path d="M 1 11.4 L 13 10.6 L 13 12.2 Z" fill={`url(#${plumeId})`} />
-      <path d="M 1 16.6 L 13 15.8 L 13 17.4 Z" fill={`url(#${plumeId})`} />
-
-      {/* Swept Crescent Supercritical Delta Wings */}
-      <path
-        d="M 40 12.2 C 33 10.6, 26 5.8, 19.8 1.6 C 18.2 1.2, 16.8 1.5, 16.5 2.2 C 20.5 6.4, 24.5 9.8, 25.4 11.8 L 25.4 16.2 C 24.5 18.2, 20.5 21.6, 16.5 25.8 C 16.8 26.5, 18.2 26.8, 19.8 26.4 C 26 22.2, 33 17.4, 40 15.8 Z"
-        fill={`url(#${wingId})`}
-        stroke={isDark ? '#FFF7FA' : '#5E2438'}
-        strokeOpacity="0.62"
-        strokeWidth="0.65"
-        strokeLinejoin="round"
-      />
-
-      {/* Sculpted Rear Horizontal Stabilizers */}
-      <path
-        d="M 15.5 12.4 C 12 10.2, 8.6 7.4, 6.2 6.0 L 4.4 6.2 C 6.2 8.8, 8.4 10.8, 9.8 12.6 L 9.8 15.4 C 8.4 17.2, 6.2 19.2, 4.4 21.8 L 6.2 22.0 C 8.6 20.6, 12 17.8, 15.5 15.6 Z"
-        fill={isDark ? '#BC8CA0' : '#7C3850'}
-      />
-
-      {/* Area-Ruled Ogive Fuselage */}
-      <path
-        d="M 58.2 14 C 54.4 11.9, 48.2 11.1, 39.2 11.2 C 29.5 11.3, 18.4 11.6, 11.2 12.4 L 7.4 14 L 11.2 15.6 C 18.4 16.4, 29.5 16.7, 39.2 16.8 C 48.2 16.9, 54.4 16.1, 58.2 14 Z"
-        fill={`url(#${hullId})`}
-      />
-
-      {/* Integrated Twin Nacelle Pods */}
-      <rect
-        x="12.5"
-        y="9.9"
-        width="7.2"
-        height="2.1"
-        rx="1.05"
-        fill={isDark ? '#FFF5F8' : '#4C1B2D'}
-      />
-      <rect
-        x="12.5"
-        y="16.0"
-        width="7.2"
-        height="2.1"
-        rx="1.05"
-        fill={isDark ? '#FFF5F8' : '#4C1B2D'}
-      />
-      <circle cx="12.3" cy="10.95" r="1.2" fill={isDark ? '#C4B5FD' : '#E6C2CE'} />
-      <circle cx="12.3" cy="17.05" r="1.2" fill={isDark ? '#C4B5FD' : '#E6C2CE'} />
-
-      {/* Panoramic Cockpit Canopy & Dorsal Chrome Spine */}
-      <path
-        d="M 50.4 14 C 47.4 12.6, 43.2 12.5, 40.4 14 C 43.2 15.5, 47.4 15.4, 50.4 14 Z"
-        fill={`url(#${canopyId})`}
-      />
-      <path
-        d="M 48.2 13.4 C 46.2 12.9, 44.2 12.9, 42.6 13.3"
-        stroke="#FFFFFF"
-        strokeOpacity="0.8"
-        strokeWidth="0.65"
-        strokeLinecap="round"
-      />
-      <line
-        x1="37.5"
-        y1="14"
-        x2="13.5"
-        y2="14"
-        stroke={isDark ? '#FFF7FA' : '#F8E7EE'}
-        strokeOpacity="0.72"
-        strokeWidth="0.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-interface WaypointMetrics {
-  centers: number[];
-  width: number;
-  height: number;
-}
-
-interface ContrailSpark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  tone: 'rose' | 'lavender' | 'star';
-}
-
-interface RibbonPoint {
-  x: number;
-  y: number;
-  age: number;
-}
-
-function NavbarFlightStage({
-  metrics,
-  activeIdx,
-  hoveredIdx,
-  isDark,
-  isRtl,
-  reduced,
-  flightPulseKey,
-}: {
-  metrics: WaypointMetrics;
-  activeIdx: number;
-  hoveredIdx: number | null;
-  isDark: boolean;
-  isRtl: boolean;
-  reduced: boolean;
-  flightPulseKey: number;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const jetWrapRef = useRef<HTMLDivElement>(null);
-  const glowRef = useRef<HTMLSpanElement>(null);
-
-  const stateRef = useRef({
-    metrics,
-    activeIdx,
-    hoveredIdx,
-    isDark,
-    isRtl,
-    initialized: false,
-    // Current kinematic state of the single sculpted aircraft
-    jetX: 0,
-    jetY: 48,
-    facing: (isRtl ? -1 : 1) as 1 | -1,
-    angleDeg: 0,
-    // Active curved flight leg
-    flying: false,
-    startX: 0,
-    targetX: 0,
-    flightStartTime: 0,
-    flightDuration: 620,
-    lastTargetIdx: activeIdx,
-    lastPulseKey: flightPulseKey,
-    ribbon: [] as RibbonPoint[],
-    sparks: [] as ContrailSpark[],
-  });
-
-  useEffect(() => {
-    const s = stateRef.current;
-    s.metrics = metrics;
-    s.activeIdx = activeIdx;
-    s.hoveredIdx = hoveredIdx;
-    s.isDark = isDark;
-    s.isRtl = isRtl;
-
-    const centers = metrics.centers;
-    if (centers.length === 0 || activeIdx < 0) return;
-
-    const targetX = centers[activeIdx] ?? centers[0];
-    const baseY = Math.max(46, metrics.height - 11);
-
-    if (!s.initialized) {
-      s.jetX = targetX;
-      s.jetY = baseY;
-      s.startX = targetX;
-      s.targetX = targetX;
-      s.facing = isRtl ? -1 : 1;
-      s.lastTargetIdx = activeIdx;
-      s.initialized = true;
-      return;
-    }
-
-    const idxChanged = activeIdx !== s.lastTargetIdx;
-    const pulseTriggered = flightPulseKey !== s.lastPulseKey;
-
-    if (idxChanged || (pulseTriggered && Math.abs(targetX - s.jetX) > 2)) {
-      s.lastTargetIdx = activeIdx;
-      s.lastPulseKey = flightPulseKey;
-      s.startX = s.jetX;
-      s.targetX = targetX;
-      const dist = Math.abs(targetX - s.startX);
-      if (dist > 4) {
-        s.facing = targetX >= s.startX ? 1 : -1;
-        s.flying = true;
-        s.flightStartTime = performance.now();
-        s.flightDuration = Math.min(720, Math.max(460, 420 + dist * 0.42));
-      } else {
-        s.facing = isRtl ? -1 : 1;
-      }
-    } else if (pulseTriggered) {
-      s.lastPulseKey = flightPulseKey;
-    }
-  }, [metrics, activeIdx, hoveredIdx, isDark, isRtl, flightPulseKey]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d') ?? null;
-
-    if (reduced) {
-      const s = stateRef.current;
-      const targetX =
-        s.metrics.centers[Math.max(0, s.activeIdx)] ?? s.metrics.centers[0] ?? 0;
-      const baseY = Math.max(46, s.metrics.height - 11);
-      if (jetWrapRef.current && s.metrics.centers.length > 0) {
-        jetWrapRef.current.style.opacity = '1';
-        jetWrapRef.current.style.transform = `translate3d(${targetX.toFixed(1)}px, ${baseY.toFixed(1)}px, 0) translate(-50%, -50%) scaleX(${s.isRtl ? -1 : 1})`;
-      }
-      if (ctx && canvas) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      return;
-    }
-
-    let rafId = 0;
-
-    const render = (now: number) => {
-      rafId = window.requestAnimationFrame(render);
-      const s = stateRef.current;
-      const { centers, width, height } = s.metrics;
-      if (width <= 0 || height <= 0 || centers.length < 2) return;
-
-      const baseY = Math.max(46, height - 11);
-      const safeActiveIdx = Math.max(0, Math.min(centers.length - 1, s.activeIdx));
-      const activeCenterX = centers[safeActiveIdx] ?? centers[0];
-
-      if (!s.initialized) {
-        s.jetX = activeCenterX;
-        s.jetY = baseY;
-        s.startX = activeCenterX;
-        s.targetX = activeCenterX;
-        s.facing = s.isRtl ? -1 : 1;
-        s.initialized = true;
-      }
-
-      let targetAngleDeg = 0;
-      let bankBoost = 1;
-
-      if (s.flying) {
-        const rawT = Math.min(1, Math.max(0, (now - s.flightStartTime) / s.flightDuration));
-        // Smooth cubic ease-in-out
-        const ease =
-          rawT < 0.5
-            ? 4 * rawT * rawT * rawT
-            : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
-        const dxTotal = s.targetX - s.startX;
-        const dist = Math.abs(dxTotal);
-        // Gentle downward sky swoop strictly BELOW the nav words (zero word overlap)
-        const dip = Math.min(10, Math.max(4.5, dist * 0.024));
-
-        const nextX = s.startX + dxTotal * ease;
-        const nextY = baseY + Math.sin(ease * Math.PI) * dip;
-
-        const velX = nextX - s.jetX;
-        const velY = nextY - s.jetY;
-        s.jetX = nextX;
-        s.jetY = nextY;
-
-        if (Math.abs(velX) > 0.05 || Math.abs(velY) > 0.05) {
-          // Local slope relative to facing direction: positive = nose dips slightly along dive
-          const rawPitch = (Math.atan2(velY, Math.max(0.5, Math.abs(velX))) * 180) / Math.PI;
-          targetAngleDeg = Math.max(-16, Math.min(16, rawPitch));
-        }
-
-        bankBoost = 1 + Math.sin(ease * Math.PI) * 0.22;
-
-        // Record silky vapor ribbon tail behind engine exhaust
-        s.ribbon.push({
-          x: s.jetX - s.facing * 12,
-          y: s.jetY,
-          age: 0,
-        });
-
-        // Subtle stardust wake sparks while banking
-        if (Math.random() > 0.25) {
-          s.sparks.push({
-            x: s.jetX - s.facing * (11 + Math.random() * 6),
-            y: s.jetY + (Math.random() - 0.5) * 3,
-            vx: -s.facing * (0.45 + Math.random() * 0.8),
-            vy: (Math.random() - 0.5) * 0.25,
-            life: 0,
-            maxLife: 22 + Math.random() * 14,
-            size: 0.9 + Math.random() * 1.15,
-            tone: Math.random() > 0.45 ? 'lavender' : 'rose',
-          });
-        }
-
-        if (rawT >= 1) {
-          s.flying = false;
-          s.jetX = s.targetX;
-          s.jetY = baseY;
-        }
-      } else {
-        // Gentle weightless cruise glide & hover readiness
-        s.jetX += (activeCenterX - s.jetX) * 0.22;
-        const hoverFloat = Math.sin(now * 0.0028) * 0.85;
-        s.jetY += (baseY + hoverFloat - s.jetY) * 0.2;
-
-        if (
-          s.hoveredIdx !== null &&
-          s.hoveredIdx !== safeActiveIdx &&
-          centers[s.hoveredIdx] !== undefined
-        ) {
-          const hx = centers[s.hoveredIdx];
-          s.facing = hx >= s.jetX ? 1 : -1;
-          targetAngleDeg = -6;
-        } else {
-          s.facing = s.isRtl ? -1 : 1;
-          targetAngleDeg = 0;
-        }
-      }
-
-      s.angleDeg += (targetAngleDeg - s.angleDeg) * 0.22;
-
-      if (jetWrapRef.current) {
-        jetWrapRef.current.style.opacity = '1';
-        jetWrapRef.current.style.transform = `translate3d(${s.jetX.toFixed(2)}px, ${s.jetY.toFixed(2)}px, 0) translate(-50%, -50%) scaleX(${s.facing}) rotate(${s.angleDeg.toFixed(2)}deg) scale(${bankBoost.toFixed(3)})`;
-      }
-      if (glowRef.current) {
-        glowRef.current.style.opacity = s.flying ? '1' : '0.45';
-      }
-
-      // Draw Canvas Sky Trajectory (Hover preview curve + Active Contrail Ribbon + Sparks)
-      if (!canvas || !ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const canvasCssH = height + 16;
-      const targetW = Math.round(width * dpr);
-      const targetH = Math.round(canvasCssH * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, canvasCssH);
-
-      // 1. Subtle luminous sky-arc preview when hovering another tab
-      if (
-        !s.flying &&
-        s.hoveredIdx !== null &&
-        s.hoveredIdx !== safeActiveIdx &&
-        centers[s.hoveredIdx] !== undefined
-      ) {
-        const hx = centers[s.hoveredIdx];
-        const dist = Math.abs(hx - s.jetX);
-        const arcDip = Math.min(10, Math.max(4.5, dist * 0.024));
-        const ctrlX = (s.jetX + hx) / 2;
-        const ctrlY = baseY + arcDip * 2;
-
-        const arcGrad = ctx.createLinearGradient(s.jetX, baseY, hx, baseY);
-        if (s.isDark) {
-          arcGrad.addColorStop(0, 'rgba(216,170,184,0.12)');
-          arcGrad.addColorStop(0.5, 'rgba(196,181,253,0.68)');
-          arcGrad.addColorStop(1, 'rgba(255,245,248,0.88)');
-        } else {
-          arcGrad.addColorStop(0, 'rgba(157,83,108,0.12)');
-          arcGrad.addColorStop(0.5, 'rgba(127,105,216,0.56)');
-          arcGrad.addColorStop(1, 'rgba(128,60,84,0.85)');
-        }
-
-        ctx.save();
-        ctx.strokeStyle = arcGrad;
-        ctx.lineWidth = 1.4;
-        ctx.lineCap = 'round';
-        ctx.setLineDash([4, 5]);
-        ctx.lineDashOffset = -(now * 0.025) % 18;
-        ctx.beginPath();
-        ctx.moveTo(s.jetX, baseY);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, hx, baseY);
-        ctx.stroke();
-
-        // Soft destination beacon diamond under hovered word
-        ctx.setLineDash([]);
-        ctx.fillStyle = s.isDark ? 'rgba(255,245,248,0.92)' : 'rgba(128,60,84,0.9)';
-        ctx.translate(hx, baseY);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-2.4, -2.4, 4.8, 4.8);
-        ctx.restore();
-      }
-
-      // 2. Smooth fading contrail ribbon behind moving aircraft
-      for (let i = s.ribbon.length - 1; i >= 0; i -= 1) {
-        s.ribbon[i].age += 1;
-        if (s.ribbon[i].age > 24) {
-          s.ribbon.splice(i, 1);
-        }
-      }
-      if (s.ribbon.length > 1) {
-        for (let i = 1; i < s.ribbon.length; i += 1) {
-          const prev = s.ribbon[i - 1];
-          const curr = s.ribbon[i];
-          const lifeRatio = 1 - curr.age / 24;
-          const alpha = Math.max(0, lifeRatio * 0.72);
-          ctx.strokeStyle = s.isDark
-            ? `rgba(216,170,184,${alpha.toFixed(3)})`
-            : `rgba(157,83,108,${(alpha * 0.85).toFixed(3)})`;
-          ctx.lineWidth = 0.8 + lifeRatio * 1.9;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(prev.x, prev.y);
-          ctx.lineTo(curr.x, curr.y);
-          ctx.stroke();
-        }
-      }
-
-      // 3. Stardust sparks
-      for (let i = s.sparks.length - 1; i >= 0; i -= 1) {
-        const p = s.sparks[i];
-        p.life += 1;
-        if (p.life >= p.maxLife) {
-          s.sparks.splice(i, 1);
-          continue;
-        }
-        p.x += p.vx;
-        p.y += p.vy;
-        const prog = p.life / p.maxLife;
-        const alpha = Math.sin(prog * Math.PI) * 0.9;
-        if (s.isDark) {
-          ctx.fillStyle =
-            p.tone === 'star'
-              ? `rgba(255,245,248,${alpha.toFixed(3)})`
-              : p.tone === 'lavender'
-                ? `rgba(196,181,253,${alpha.toFixed(3)})`
-                : `rgba(216,170,184,${alpha.toFixed(3)})`;
-        } else {
-          ctx.fillStyle =
-            p.tone === 'star'
-              ? `rgba(128,60,84,${alpha.toFixed(3)})`
-              : p.tone === 'lavender'
-                ? `rgba(127,105,216,${alpha.toFixed(3)})`
-                : `rgba(157,83,108,${alpha.toFixed(3)})`;
-        }
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (1 - prog * 0.4), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    };
-
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [reduced]);
-
-  return (
-    <>
-      {!reduced && (
-        <canvas
-          ref={canvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+16px)] w-full"
-        />
-      )}
-      <div
-        ref={jetWrapRef}
-        aria-hidden="true"
-        style={{ opacity: 0 }}
-        className="pointer-events-none absolute top-0 left-0 z-20 flex items-center justify-center will-change-transform"
-      >
-        <span
-          ref={glowRef}
-          className={`pointer-events-none absolute -left-2 h-3.5 w-8 rounded-full blur-[5px] transition-opacity duration-200 ${
-            isDark ? 'bg-[var(--lavender-accent)]/75' : 'bg-[var(--accent-main)]/45'
-          }`}
-        />
-        <AirwayJetGlyph
-          uid="master"
-          isDark={isDark}
-          className="relative h-[17px] w-[36px] drop-shadow-[0_2px_10px_var(--accent-glow)]"
-        />
-      </div>
-    </>
-  );
-}
-
 export function Navbar({
   onNavigateSkillTab,
 }: {
@@ -538,82 +30,35 @@ export function Navbar({
   const copy = UI_COPY[lang];
   const links = copy.nav.links;
   const [activeId, setActiveId] = useState('home');
-  const [flightPulseKey, setFlightPulseKey] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [pointerInside, setPointerInside] = useState(false);
-  const [waypointMetrics, setWaypointMetrics] = useState<WaypointMetrics>({
-    centers: [],
-    width: 0,
-    height: 68,
-  });
   const reduced = !!useReducedMotion();
 
   const headerRef = useRef<HTMLElement>(null);
-  const navRef = useRef<HTMLElement>(null);
-  const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const dockRef = useRef<HTMLElement>(null);
+  const [dockHovered, setDockHovered] = useState(false);
   const activeIdRef = useRef('home');
   const scrollLockUntilRef = useRef(0);
 
-  const { scrollY } = useScroll();
+  const { scrollY, scrollYProgress } = useScroll();
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
     const next = latest > 24;
     setScrolled((prev) => (prev === next ? prev : next));
   });
 
-  const triggerAfterburnerSurge = useCallback(() => {
-    if (reduced) return;
-    setFlightPulseKey((k) => k + 1);
-  }, [reduced]);
-
-  const updateActiveSection = useCallback(
-    (nextId: string) => {
-      if (nextId === activeIdRef.current) return;
-      activeIdRef.current = nextId;
-      setActiveId(nextId);
-      triggerAfterburnerSurge();
-    },
-    [triggerAfterburnerSurge]
-  );
-
-  const measureWaypoints = useCallback(() => {
-    const navEl = navRef.current;
-    if (!navEl) return;
-    const navRect = navEl.getBoundingClientRect();
-    if (navRect.width === 0) return;
-    const centers = links.map((_, idx) => {
-      const linkEl = linkRefs.current[idx];
-      if (!linkEl) return 0;
-      const r = linkEl.getBoundingClientRect();
-      return Number((r.left - navRect.left + r.width / 2).toFixed(1));
-    });
-    setWaypointMetrics({
-      centers,
-      width: Number(navRect.width.toFixed(1)),
-      height: Number(navRect.height.toFixed(1)) || 60,
-    });
-  }, [links]);
-
-  useEffect(() => {
-    const rafId = window.requestAnimationFrame(measureWaypoints);
-    const navEl = navRef.current;
-    let observer: ResizeObserver | null = null;
-    if (navEl && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measureWaypoints);
-      observer.observe(navEl);
-    }
-    window.addEventListener('resize', measureWaypoints);
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(measureWaypoints).catch(() => {});
-    }
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer?.disconnect();
-      window.removeEventListener('resize', measureWaypoints);
-    };
-  }, [measureWaypoints, lang]);
+  const updateActiveSection = useCallback((nextId: string) => {
+    if (nextId === activeIdRef.current) return;
+    activeIdRef.current = nextId;
+    setActiveId(nextId);
+  }, []);
 
   useEffect(() => {
     const visibleRatios = new Map<string, number>();
@@ -681,6 +126,14 @@ export function Navbar({
     el.style.setProperty('--nav-my', `${(e.clientY - rect.top).toFixed(1)}px`);
   }, []);
 
+  const handleDockMouseMove = useCallback((e: MouseEvent<HTMLElement>) => {
+    const el = dockRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--dock-mx', `${(e.clientX - rect.left).toFixed(1)}px`);
+    el.style.setProperty('--dock-my', `${(e.clientY - rect.top).toFixed(1)}px`);
+  }, []);
+
   const navigateTo = useCallback(
     (e: MouseEvent<HTMLAnchorElement>, id: string) => {
       e.preventDefault();
@@ -690,9 +143,7 @@ export function Navbar({
       if (id === 'soft-skills') {
         onNavigateSkillTab?.('soft');
       }
-      if (normalizedId === activeIdRef.current) {
-        triggerAfterburnerSurge();
-      } else {
+      if (normalizedId !== activeIdRef.current) {
         updateActiveSection(normalizedId);
       }
 
@@ -702,12 +153,11 @@ export function Navbar({
         window.history.replaceState(null, '', `#${id}`);
       }
     },
-    [onNavigateSkillTab, reduced, triggerAfterburnerSurge, updateActiveSection]
+    [onNavigateSkillTab, reduced, updateActiveSection]
   );
 
   const isDark = theme === 'dark';
   const themeLabel = isDark ? copy.nav.themeToLight : copy.nav.themeToDark;
-  const activeIdx = links.findIndex((l) => l.id === activeId);
 
   return (
     <header
@@ -750,177 +200,235 @@ export function Navbar({
         />
       </div>
 
-      <div
+      <motion.div
         data-testid="navbar-transform-shell"
-        className="relative mx-auto flex h-16 max-w-[1340px] items-center justify-between gap-4 px-4 sm:h-[68px] sm:px-7"
+        initial={reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: -14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduced ? 0 : 0.72, ease: [0.16, 1, 0.3, 1] }}
+        className="relative mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 sm:h-[76px] sm:px-7"
       >
-        {/* Zone 1: Floating SA Emblem */}
+        {/* Zone 1: Orbiting Aurora SA Emblem Pill */}
         <div className="flex shrink-0 items-center">
-          <a
-            href="#home"
-            onClick={(e) => navigateTo(e, 'home')}
-            aria-label={copy.brandName}
-            className="group relative flex shrink-0 items-center justify-center p-1 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(216,170,184,0.36),rgba(196,181,253,0.14)_52%,transparent_74%)] opacity-0 blur-md transition-opacity duration-300 group-hover:opacity-100"
-            />
-            <BrandLogo
-              variant="auto"
-              className="relative h-9 w-9 shrink-0 drop-shadow-[0_2px_12px_rgba(169,111,130,0.4)] sm:h-10 sm:w-10"
-            />
-          </a>
+          <div className="nav-aurora-shell shadow-[0_12px_30px_-10px_rgba(216,170,184,0.34)]">
+            {!reduced && <span aria-hidden="true" className="nav-aurora-spinner opacity-85" />}
+            <a
+              href="#home"
+              onClick={(e) => navigateTo(e, 'home')}
+              aria-label={copy.brandName}
+              className={`group relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] sm:h-11 sm:w-11 ${
+                isDark
+                  ? 'bg-[#15111c]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                  : 'bg-white/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.98)]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(232,180,198,0.38),rgba(196,181,253,0.18)_52%,transparent_76%)] opacity-0 blur-sm transition-opacity duration-300 group-hover:opacity-100"
+              />
+              <BrandLogo
+                variant="auto"
+                className="relative h-8 w-8 shrink-0 drop-shadow-[0_2px_12px_rgba(216,170,184,0.48)] transition-transform duration-300 group-hover:rotate-[8deg] sm:h-9 sm:w-9"
+              />
+            </a>
+          </div>
         </div>
 
-        {/* Zone 2: Cohesive Navigation Words + Unified 60fps Curved Flight Lane Strictly Below Text */}
-        <nav
-          ref={navRef}
-          aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
-          onMouseLeave={() => setHoveredIdx(null)}
-          className="relative hidden h-full items-center justify-center gap-0.5 lg:flex xl:gap-1"
+        {/* Zone 2: Living Aurora Floating Frosted-Glass Capsule Dock */}
+        <div
+          className={`nav-aurora-shell hidden lg:block ${
+            isDark
+              ? 'shadow-[0_22px_48px_-16px_rgba(0,0,0,0.9),0_0_28px_-10px_rgba(216,170,184,0.28)]'
+              : 'shadow-[0_18px_38px_-14px_rgba(138,66,91,0.24),0_0_22px_-10px_rgba(157,83,108,0.2)]'
+          }`}
         >
-          <NavbarFlightStage
-            metrics={waypointMetrics}
-            activeIdx={activeIdx}
-            hoveredIdx={hoveredIdx}
-            isDark={isDark}
-            isRtl={lang === 'ar'}
-            reduced={reduced}
-            flightPulseKey={flightPulseKey}
-          />
-
-          {links.map((link, idx) => {
-            const isActive = activeId === link.id;
-            const isHovered = hoveredIdx === idx;
-            const isNeighbor = hoveredIdx !== null && Math.abs(hoveredIdx - idx) === 1;
-
-            return (
-              <a
-                key={link.id}
-                ref={(el) => {
-                  linkRefs.current[idx] = el;
-                }}
-                href={`#${link.id}`}
-                onClick={(e) => navigateTo(e, link.id)}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseMove={() => {
-                  if (hoveredIdx !== idx) setHoveredIdx(idx);
-                }}
-                onFocus={() => setHoveredIdx(idx)}
-                onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                aria-current={isActive ? 'location' : undefined}
-                className={`nav-font group relative inline-flex h-full shrink-0 flex-col items-center justify-center px-2 pb-3.5 antialiased whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-secondary)] xl:px-2.5 ${
-                  lang === 'ar'
-                    ? 'text-[13.5px] tracking-normal xl:text-[14px]'
-                    : 'text-[12.75px] tracking-[0.005em] xl:text-[13.25px]'
-                } ${
-                  isActive
-                    ? lang === 'ar'
-                      ? 'font-bold'
-                      : 'font-semibold'
-                    : lang === 'ar'
-                      ? 'font-semibold'
-                      : 'font-medium'
+          {!reduced && <span aria-hidden="true" className="nav-aurora-spinner opacity-90" />}
+          <nav
+            ref={dockRef}
+            aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary Navigation'}
+            onMouseEnter={() => setDockHovered(true)}
+            onMouseMove={handleDockMouseMove}
+            onMouseLeave={() => {
+              setDockHovered(false);
+              setHoveredIdx(null);
+            }}
+            className={`relative z-10 flex items-center justify-center gap-0.5 overflow-hidden rounded-full p-1.5 backdrop-blur-2xl transition-colors duration-300 xl:gap-1 ${
+              isDark
+                ? 'bg-[#14111b]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                : 'bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.98)]'
+            }`}
+          >
+            {/* Inner Cursor-Tracking Magnetic Light Bloom */}
+            {!reduced && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                  dockHovered ? 'opacity-100' : 'opacity-0'
                 }`}
-              >
-                {/* Soft Word Aura Behind Active / Hovered Word Only */}
-                {(isActive || isHovered) && (
-                  <motion.span
-                    key={`aura-${link.id}-${isActive ? 'act' : 'hov'}`}
-                    aria-hidden="true"
-                    initial={reduced ? { opacity: 1 } : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className={`pointer-events-none absolute -inset-x-4 inset-y-0 ${
-                      isActive
-                        ? isDark
-                          ? 'bg-[radial-gradient(ellipse_48%_44%_at_50%_42%,rgba(216,170,184,0.22),rgba(196,181,253,0.08)_46%,transparent_72%)]'
-                          : 'bg-[radial-gradient(ellipse_48%_44%_at_50%_42%,rgba(157,83,108,0.13),rgba(127,105,216,0.05)_46%,transparent_72%)]'
-                        : isDark
-                          ? 'bg-[radial-gradient(ellipse_48%_44%_at_50%_42%,rgba(196,181,253,0.15),rgba(216,170,184,0.05)_46%,transparent_70%)]'
-                          : 'bg-[radial-gradient(ellipse_48%_44%_at_50%_42%,rgba(127,105,216,0.09),rgba(157,83,108,0.04)_46%,transparent_70%)]'
-                    }`}
-                  />
-                )}
+                style={{
+                  background: isDark
+                    ? 'radial-gradient(180px 72px at var(--dock-mx, 50%) var(--dock-my, 50%), rgba(232,180,198,0.22), rgba(196,181,253,0.12) 45%, transparent 78%)'
+                    : 'radial-gradient(180px 72px at var(--dock-mx, 50%) var(--dock-my, 50%), rgba(157,83,108,0.14), rgba(127,105,216,0.08) 45%, transparent 78%)',
+                }}
+              />
+            )}
 
-                {/* Airfoil Magnetic Lift & Luminous Gradient Typography */}
-                <span
-                  className={`relative z-10 inline-flex flex-col items-center px-0.5 py-0.5 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                    isHovered
-                      ? '-translate-y-0.5 scale-[1.05]'
-                      : isNeighbor
-                        ? '-translate-y-[1px] scale-[1.015]'
-                        : ''
+            {/* Specular Top Rim Highlight */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-50% to-transparent ${
+                isDark ? 'via-white/45' : 'via-[#d8aab8]/85'
+              }`}
+            />
+
+            {/* Interactive Scroll Progress Hairline Along Capsule Base */}
+            {!reduced && (
+              <motion.span
+                aria-hidden="true"
+                style={{
+                  scaleX: smoothScroll,
+                  originX: lang === 'ar' ? 1 : 0,
+                }}
+                className="pointer-events-none absolute inset-x-6 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-[var(--accent-main)] via-[#f6dbe5] to-[var(--lavender-accent)] shadow-[0_0_10px_var(--accent-glow)]"
+              />
+            )}
+
+            {links.map((link, idx) => {
+              const isActive = activeId === link.id;
+              const isHovered = hoveredIdx === idx;
+
+              return (
+                <a
+                  key={link.id}
+                  href={`#${link.id}`}
+                  onClick={(e) => navigateTo(e, link.id)}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseMove={() => {
+                    if (hoveredIdx !== idx) setHoveredIdx(idx);
+                  }}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`nav-font group relative inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3 antialiased whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] xl:px-3.5 ${
+                    lang === 'ar'
+                      ? 'text-[13px] tracking-normal xl:text-[13.5px]'
+                      : 'text-[12.5px] tracking-[0.005em] xl:text-[13px]'
+                  } ${
+                    isActive
+                      ? lang === 'ar'
+                        ? 'font-bold'
+                        : 'font-semibold'
+                      : lang === 'ar'
+                        ? 'font-semibold'
+                        : 'font-medium'
                   }`}
                 >
+                  {/* Sliding Liquid-Glass Active Capsule with Glowing Micro-Orb */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeNavCapsule"
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 360, damping: 28, mass: 0.85 }
+                      }
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 rounded-full border ${
+                        isDark
+                          ? 'border-[#f0c6d6]/50 bg-gradient-to-b from-[#e8b4c6]/30 via-[#a96f82]/18 to-[#c4b5fd]/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_6px_22px_-4px_rgba(232,180,198,0.48)]'
+                          : 'border-[#9d536c]/35 bg-gradient-to-b from-[#fcf2f6] via-white to-[#f0eafa] shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_6px_16px_-4px_rgba(157,83,108,0.28)]'
+                      }`}
+                    >
+                      <span className="absolute inset-x-3 -bottom-px h-[2px] rounded-full bg-gradient-to-r from-transparent via-[var(--accent-secondary)] to-transparent" />
+                      <span className="absolute bottom-[-2.5px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_8px_var(--accent-secondary),0_0_14px_var(--lavender-accent)]" />
+                    </motion.span>
+                  )}
+
+                  {/* Soft Hover Ghost Pill (Non-active links) */}
+                  {!isActive && isHovered && (
+                    <motion.span
+                      key={`hov-${link.id}`}
+                      aria-hidden="true"
+                      initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                      className={`pointer-events-none absolute inset-0 rounded-full ${
+                        isDark ? 'bg-white/[0.08]' : 'bg-[#9d536c]/[0.08]'
+                      }`}
+                    />
+                  )}
+
                   <span
                     data-active={isActive ? 'true' : 'false'}
-                    className={`nav-luminous-label ${
+                    className={`nav-luminous-label relative z-10 transition-transform duration-200 group-hover:-translate-y-px ${
                       isActive
-                        ? 'drop-shadow-[0_0_12px_var(--accent-glow)]'
+                        ? 'drop-shadow-[0_0_14px_var(--accent-glow)]'
                         : 'group-hover:drop-shadow-[0_0_10px_var(--accent-glow)]'
                     }`}
                   >
                     {link.label}
                   </span>
-                </span>
-              </a>
-            );
-          })}
-        </nav>
+                </a>
+              );
+            })}
+          </nav>
+        </div>
 
-        {/* Zone 3: Weightless Language, Theme & Frameless CTA */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={toggleLang}
-            aria-label={copy.nav.langToggleLabel}
-            title={copy.nav.langToggleLabel}
-            className="nav-font group relative inline-flex h-8 shrink-0 items-center gap-1.5 px-2 text-[12px] font-semibold tracking-[0.04em] whitespace-nowrap text-[var(--text-primary)] antialiased transition-all duration-200 hover:text-[var(--accent-secondary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+        {/* Zone 3: Harmonized Glass Control Capsule & CTA */}
+        <div className="flex shrink-0 items-center gap-2">
+          <div
+            className={`flex items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl transition-all duration-300 ${
+              isDark
+                ? 'border-white/[0.12] bg-[#16131c]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_28px_-10px_rgba(0,0,0,0.7)]'
+                : 'border-[#9d536c]/18 bg-white/82 shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_10px_24px_-10px_rgba(138,66,91,0.18)]'
+            }`}
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,var(--accent-glow),transparent_72%)] opacity-0 blur-sm transition-opacity duration-200 group-hover:opacity-100"
-            />
-            <Globe
-              className="relative h-3.5 w-3.5 text-[var(--accent-secondary)] transition-transform duration-300 group-hover:rotate-45"
-              aria-hidden="true"
-            />
-            <span dir="ltr" className="relative">
-              {copy.nav.langBadge}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={themeLabel}
-            title={themeLabel}
-            className="group relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-[var(--text-primary)] transition-all duration-200 hover:text-[var(--accent-secondary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,var(--lavender-glow),transparent_72%)] opacity-0 blur-sm transition-opacity duration-200 group-hover:opacity-100"
-            />
-            {isDark ? (
-              <Sun
-                className="relative h-4 w-4 transition-transform duration-300 group-hover:rotate-45"
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={copy.nav.langToggleLabel}
+              title={copy.nav.langToggleLabel}
+              className="nav-font group relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold tracking-[0.04em] whitespace-nowrap text-[var(--text-primary)] antialiased transition-all duration-200 hover:bg-[var(--accent-main)]/12 hover:text-[var(--accent-secondary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+            >
+              <Globe
+                className="relative h-3.5 w-3.5 text-[var(--accent-secondary)] transition-transform duration-300 group-hover:rotate-45"
                 aria-hidden="true"
               />
-            ) : (
-              <Moon
-                className="relative h-4 w-4 transition-transform duration-300 group-hover:-rotate-12"
-                aria-hidden="true"
-              />
-            )}
-          </button>
+              <span dir="ltr" className="relative">
+                {copy.nav.langBadge}
+              </span>
+            </button>
+
+            <span
+              aria-hidden="true"
+              className={`h-4 w-px ${isDark ? 'bg-white/[0.12]' : 'bg-[#9d536c]/18'}`}
+            />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={themeLabel}
+              title={themeLabel}
+              className="group relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] transition-all duration-200 hover:bg-[var(--accent-main)]/12 hover:text-[var(--accent-secondary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)]"
+            >
+              {isDark ? (
+                <Sun
+                  className="relative h-4 w-4 transition-transform duration-300 group-hover:rotate-45"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Moon
+                  className="relative h-4 w-4 transition-transform duration-300 group-hover:-rotate-12"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </div>
 
           <a
             href="#contact"
             onClick={(e) => navigateTo(e, 'contact')}
             aria-current={activeId === 'contact' ? 'location' : undefined}
-            className={`nav-accent-font animate-sheen-hover group relative hidden h-8 shrink-0 items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-r from-[#7B354D] via-[#B47489] to-[#873E57] px-3.5 text-[#FFF7FA] shadow-[0_6px_20px_-6px_var(--accent-glow)] antialiased whitespace-nowrap transition-[filter,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] sm:inline-flex ${
+            className={`nav-accent-font animate-sheen-hover group relative hidden h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-full border border-white/20 bg-gradient-to-r from-[#7B354D] via-[#B47489] to-[#873E57] px-4 text-[#FFF7FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_24px_-8px_var(--accent-glow)] antialiased whitespace-nowrap transition-[filter,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] sm:inline-flex ${
               lang === 'ar'
                 ? 'text-[13px] font-bold tracking-normal'
                 : 'text-[12.5px] font-semibold tracking-[0.01em]'
@@ -948,7 +456,11 @@ export function Navbar({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? copy.nav.closeMenu : copy.nav.openMenu}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-[var(--text-primary)] transition-colors duration-200 hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] lg:hidden"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border backdrop-blur-xl text-[var(--text-primary)] transition-colors duration-200 hover:text-[var(--accent-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-secondary)] lg:hidden ${
+              isDark
+                ? 'border-white/[0.12] bg-[#16131c]/75'
+                : 'border-[#9d536c]/18 bg-white/82'
+            }`}
           >
             {mobileOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -957,7 +469,7 @@ export function Navbar({
             )}
           </button>
         </div>
-      </div>
+      </motion.div>
 
       {/* Borderless Glass Mobile Drawer */}
       <AnimatePresence>
@@ -990,10 +502,9 @@ export function Navbar({
                     }`}
                   >
                     {isActive ? (
-                      <AirwayJetGlyph
-                        uid={`mob-${link.id}`}
-                        isDark={isDark}
-                        className="h-3.5 w-6 shrink-0 rtl:-scale-x-100"
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rotate-45 bg-gradient-to-br from-[var(--accent-secondary)] to-[var(--lavender-accent)] shadow-[0_0_8px_var(--accent-glow)]"
                       />
                     ) : (
                       <span

@@ -533,3 +533,95 @@ html.has-royal-cursor textarea {
 .dark .crystal-spark-dot[data-tone="chrome"] {
   background: radial-gradient(circle, #ffffff 18%, #ebe0e5 65%, #8f7b83 100%);
 }
+
+body[data-modal-open="true"] main *,
+body[data-modal-open="true"] main *::before,
+body[data-modal-open="true"] main *::after {
+  animation-play-state: paused !important;
+}
+
+@keyframes nav-aurora-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nav-aurora-shell {
+  position: relative;
+  border-radius: 9999px;
+  padding: 1px;
+  overflow: hidden;
+}
+
+.nav-aurora-spinner {
+  position: absolute;
+  inset: -140%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 62deg,
+    rgba(232, 180, 198, 0.72) 105deg,
+    rgba(255, 248, 251, 0.92) 128deg,
+    rgba(196, 181, 253, 0.78) 154deg,
+    transparent 196deg,
+    transparent 246deg,
+    rgba(216, 170, 184, 0.45) 292deg,
+    transparent 340deg
+  );
+  animation: nav-aurora-spin 7.5s linear infinite;
+  will-change: transform;
+}
+
+:root:not(.dark) .nav-aurora-spinner {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 65deg,
+    rgba(157, 83, 108, 0.48) 108deg,
+    rgba(216, 170, 184, 0.72) 132deg,
+    rgba(127, 105, 216, 0.5) 158deg,
+    transparent 202deg,
+    transparent 255deg,
+    rgba(157, 83, 108, 0.28) 300deg,
+    transparent 342deg
+  );
+}
+
+@keyframes welcome-shimmer-text {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.welcome-liquid-metal {
+  background-image: linear-gradient(
+    115deg,
+    #fff7fa 0%,
+    #e7b4c6 22%,
+    #ffffff 38%,
+    #c8b9ff 56%,
+    #f2cbd8 74%,
+    #ffffff 88%,
+    #e7b4c6 100%
+  );
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: welcome-shimmer-text 4.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-aurora-spinner,
+  .welcome-liquid-metal {
+    animation: none;
+  }
+}
+

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Area,
@@ -30,12 +30,16 @@ import {
   ExternalLink,
   Link2,
   Maximize2,
+  Minimize2,
+  Pause,
+  Play,
   X,
 } from 'lucide-react';
 import { usePreferences } from '../context/PreferencesContext';
 import type { Language, ProjectItem } from '../types/portfolio';
 import { TechIcon } from './MotionPrimitives';
 import { ProjectNumericSandbox } from './ProjectNumericSandbox';
+import { BeforeAfterCompare } from './BeforeAfterCompare';
 
 type TabId = 'overview' | 'sandbox' | 'workflow' | 'architecture';
 
@@ -1518,6 +1522,103 @@ export function InteractiveProjectDashboard({
   const [tab, setTab] = useState<TabId>('overview');
   const [stepIdx, setStepIdx] = useState(0);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourPlaying, setTourPlaying] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  const tourSteps: ReadonlyArray<{ tab: TabId; title: string; body: string }> = [
+    {
+      tab: 'overview',
+      title: isAr ? '1/4 · الصورة التفاعلية' : '1/4 · Visual Story Plate',
+      body: isAr
+        ? 'اضغط على النقاط المرقّمة (01–03) فوق الصورة لفهم فكرة المشروع في ثوانٍ.'
+        : 'Click the numbered pins (01–03) over the scene to grasp the concept in seconds.',
+    },
+    {
+      tab: 'sandbox',
+      title: isAr ? '2/4 · جرّب بالأرقام' : '2/4 · Try With Numbers',
+      body: isAr
+        ? 'جرّب السيناريوهات الجاهزة أو حرّك الأرقام بنفسك وصدّر النتيجة كـ CSV.'
+        : 'Trigger quick scenario presets, tweak live inputs, and export results as CSV.',
+    },
+    {
+      tab: 'workflow',
+      title: isAr ? '3/4 · دراسة الحالة والمراحل' : '3/4 · Case Study & Pipeline',
+      body: isAr
+        ? 'تصفّح التحدي ومنهجية التنفيذ وخطوات العمل مرحلة بمرحلة.'
+        : 'Inspect the problem framing, engineering approach, and step-by-step workflow.',
+    },
+    {
+      tab: 'architecture',
+      title: isAr ? '4/4 · البنية والتقنيات' : '4/4 · Architecture & Stack',
+      body: isAr
+        ? 'اطّلع على الوحدات الموثّقة والأدوات المستخدمة في بناء المشروع.'
+        : 'Review documented modules, key visualizations, and the full technology stack.',
+    },
+  ];
+
+  const goToTourStep = (nextIdx: number, keepPlaying?: boolean) => {
+    const clamped = Math.max(0, Math.min(tourSteps.length - 1, nextIdx));
+    setTourStep(clamped);
+    setTab(tourSteps[clamped].tab);
+    if (typeof keepPlaying === 'boolean') {
+      setTourPlaying(keepPlaying);
+    }
+    window.requestAnimationFrame(() => {
+      bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  };
+
+  // Auto-advance guided tour when playing
+  useEffect(() => {
+    if (tourStep === null || !tourPlaying) return;
+    const timer = window.setTimeout(() => {
+      if (tourStep >= tourSteps.length - 1) {
+        setTourPlaying(false);
+        return;
+      }
+      const next = tourStep + 1;
+      setTourStep(next);
+      setTab(tourSteps[next].tab);
+      window.requestAnimationFrame(() => {
+        bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }, 6500);
+    return () => window.clearTimeout(timer);
+  }, [tourPlaying, tourStep, tourSteps.length]);
+
+  // Keyboard arrow navigation between projects
+  useEffect(() => {
+    if (!onPrevProject && !onNextProject) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        if (isAr ? onPrevProject : onNextProject) {
+          (isAr ? onPrevProject : onNextProject)?.();
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (isAr ? onNextProject : onPrevProject) {
+          (isAr ? onNextProject : onPrevProject)?.();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isAr, onNextProject, onPrevProject]);
+
+  const startTour = () => {
+    goToTourStep(0, true);
+  };
+
+  const stopTour = () => {
+    setTourStep(null);
+    setTourPlaying(false);
+  };
 
   const handleCopyProjectLink = async () => {
     try {
@@ -1559,36 +1660,44 @@ export function InteractiveProjectDashboard({
   };
 
   return (
-    <div className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] dashboard-surface bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_36px_96px_-18px_rgba(0,0,0,0.6)]">
-      {/* Full-Bleed Atmospheric Hero Header using real project artwork */}
-      <div className="relative shrink-0 overflow-hidden border-b border-white/[0.08]">
-        <img
-          src={project.coverImage}
-          alt={project.coverAlt}
-          className="h-44 w-full object-cover opacity-55 sm:h-52"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0a0f] via-[#0c0a0f]/75 to-[#0c0a0f]/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0c0a0f]/90 via-[#0c0a0f]/45 to-transparent" />
+    <div
+      className={`dashboard-surface relative flex w-full flex-col overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_36px_96px_-18px_rgba(0,0,0,0.6)] transition-all duration-300 ${
+        fullscreen
+          ? 'h-[calc(100vh-1.5rem)] max-h-[calc(100vh-1.5rem)] max-w-none rounded-xl sm:h-[calc(100vh-2.5rem)] sm:max-h-[calc(100vh-2.5rem)]'
+          : 'max-h-[92vh] max-w-6xl rounded-2xl'
+      }`}
+    >
+      {/* Full-Bleed Atmospheric Hero Header (non-overlapping flex layout keeps controls always clickable) */}
+      <div className="relative flex min-h-[196px] shrink-0 flex-col justify-between overflow-hidden border-b border-white/[0.08] bg-[#0c0a0f] sm:min-h-[224px]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <img
+            src={project.coverImage}
+            alt={project.coverAlt}
+            className="h-full w-full object-cover opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0c0a0f] via-[#0c0a0f]/75 to-[#0c0a0f]/35" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0c0a0f]/90 via-[#0c0a0f]/45 to-transparent" />
+        </div>
 
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-4 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#d8aab8]">
+        <div className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 pb-2 sm:px-6 sm:pt-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[#d8aab8]">
             <span>{project.category}</span>
             <span aria-hidden="true" className="text-white/30">·</span>
             <span className="text-[#f5eef0]/90">{project.status ?? t.completed}</span>
             {project.extras.dataset && (
               <>
                 <span aria-hidden="true" className="hidden text-white/30 sm:inline">·</span>
-                <span className="hidden text-[#b9acb2] sm:inline">{project.extras.dataset}</span>
+                <span className="hidden truncate text-[#b9acb2] sm:inline">{project.extras.dataset}</span>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="relative z-30 flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={handleCopyProjectLink}
               aria-label={isAr ? 'نسخ رابط المشروع' : 'Copy project link'}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-black/45 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-black/55 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
             >
               {linkCopied ? (
                 <Check className="h-3.5 w-3.5 text-[#d8aab8]" aria-hidden="true" />
@@ -1604,7 +1713,7 @@ export function InteractiveProjectDashboard({
                 href={project.extras.githubUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-black/45 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-black/55 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
               >
                 <GitHubMark />
                 <span className="hidden sm:inline">{t.github}</span>
@@ -1616,7 +1725,7 @@ export function InteractiveProjectDashboard({
                 href={project.extras.driveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-black/45 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-black/55 px-3 text-xs font-medium text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
               >
                 <span className="hidden sm:inline">{t.files}</span>
                 <ExternalLink className="h-3 w-3 rtl:scale-x-[-1]" aria-hidden="true" />
@@ -1624,16 +1733,36 @@ export function InteractiveProjectDashboard({
             )}
             <button
               type="button"
-              onClick={onClose}
-              aria-label={t.close}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-black/45 text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8]"
+              onClick={() => setFullscreen((v) => !v)}
+              aria-label={
+                fullscreen
+                  ? isAr
+                    ? 'إنهاء وضع العرض'
+                    : 'Exit fullscreen'
+                  : isAr
+                    ? 'وضع العرض بملء الشاشة'
+                    : 'Enter presentation mode'
+              }
+              className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-black/55 text-[#f5eef0] backdrop-blur-md transition-colors hover:border-[#d8aab8] hover:text-[#d8aab8] sm:inline-flex"
             >
-              <X className="h-4 w-4" />
+              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              aria-label={t.close}
+              title={t.close}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/25 bg-black/65 text-[#f5eef0] backdrop-blur-md transition-all hover:border-[#d8aab8] hover:bg-[#925b6d]/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d8aab8]"
+            >
+              <X className="h-4 w-4 stroke-[2.25]" />
             </button>
           </div>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
+        <div className="pointer-events-none relative z-10 px-5 pt-4 pb-5 sm:px-7 sm:pb-7">
           <h3
             id="project-modal-title"
             className="max-w-3xl font-display text-xl font-bold tracking-tight text-balance text-[#f5eef0] sm:text-3xl"
@@ -1673,15 +1802,142 @@ export function InteractiveProjectDashboard({
           })}
         </nav>
 
-        <div className="hidden items-center gap-4 text-[11px] font-mono tabular-nums text-[var(--text-subtle)] md:flex">
-          <span>{steps.length} {t.stages}</span>
-          <span aria-hidden="true" className="text-white/20">·</span>
-          <span>{project.tags.length} {t.technologies}</span>
+        <div className="flex items-center gap-3 py-2">
+          <button
+            type="button"
+            onClick={() => (tourStep === null ? startTour() : stopTour())}
+            aria-pressed={tourStep !== null}
+            className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-all ${
+              tourStep !== null
+                ? 'border-[var(--accent-secondary)] bg-[var(--accent-strong)] text-[#F5EEF0] shadow-[0_0_16px_-4px_var(--accent-glow)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-inset)] text-[var(--text-primary)] hover:border-[var(--accent-secondary)] hover:text-[var(--accent-secondary)]'
+            }`}
+          >
+            {tourStep !== null ? (
+              <Pause className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Play className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>
+              {tourStep !== null
+                ? isAr
+                  ? `إيقاف الجولة · ${tourStep + 1}/${tourSteps.length}`
+                  : `Stop tour · ${tourStep + 1}/${tourSteps.length}`
+                : isAr
+                  ? 'جولة 30 ثانية'
+                  : '30s tour'}
+            </span>
+          </button>
+          <div className="hidden items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--text-subtle)] md:flex">
+            <span>{steps.length} {t.stages}</span>
+            <span aria-hidden="true" className="opacity-40">·</span>
+            <span>{project.tags.length} {t.technologies}</span>
+          </div>
         </div>
       </div>
 
+      {/* Prominent 30s Guided Walkthrough Banner */}
+      <AnimatePresence initial={false}>
+        {tourStep !== null && (
+          <motion.div
+            key="guided-tour-banner"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 shrink-0 border-b border-[var(--accent-main)]/40 bg-gradient-to-r from-[var(--accent-main)]/16 via-[var(--bg-inset)] to-[var(--lavender-accent)]/12"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-7">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-2 w-2 rounded-full bg-[var(--accent-main)] shadow-[0_0_8px_var(--accent-glow)]" />
+                  <p className="font-mono text-[11px] font-bold tracking-wide text-[var(--accent-secondary)]">
+                    {tourSteps[tourStep].title}
+                  </p>
+                  <div className="flex items-center gap-1" role="group" aria-label={isAr ? 'خطوات الجولة' : 'Tour steps'}>
+                    {tourSteps.map((s, idx) => (
+                      <button
+                        key={s.tab}
+                        type="button"
+                        onClick={() => goToTourStep(idx, false)}
+                        aria-label={s.title}
+                        className={`h-1.5 cursor-pointer rounded-full transition-all ${
+                          idx === tourStep
+                            ? 'w-5 bg-[var(--accent-main)]'
+                            : idx < tourStep
+                              ? 'w-2.5 bg-[var(--accent-secondary)]/70'
+                              : 'w-2.5 bg-[var(--border-strong)]/60 hover:bg-[var(--accent-secondary)]/50'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--text-primary)] sm:text-[13px]">
+                  {tourSteps[tourStep].body}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTourPlaying((p) => !p)}
+                  aria-label={tourPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause tour') : (isAr ? 'تشغيل الجولة' : 'Play tour')}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)]"
+                >
+                  {tourPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  disabled={tourStep === 0}
+                  onClick={() => goToTourStep(tourStep - 1, false)}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-secondary)] disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  {t.prev}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (tourStep >= tourSteps.length - 1) {
+                      stopTour();
+                    } else {
+                      goToTourStep(tourStep + 1);
+                    }
+                  }}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--accent-strong)] px-3 text-xs font-semibold text-[#F5EEF0] transition-opacity hover:opacity-90"
+                >
+                  {tourStep >= tourSteps.length - 1 ? (isAr ? 'إنهاء' : 'Finish') : t.next}
+                </button>
+                <button
+                  type="button"
+                  onClick={stopTour}
+                  aria-label={isAr ? 'إغلاق الجولة' : 'Close tour'}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--text-subtle)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="relative h-1 w-full overflow-hidden bg-[var(--border-subtle)]">
+              <div
+                style={{ width: `${((tourStep + 1) / tourSteps.length) * 100}%` }}
+                className="h-full bg-gradient-to-r from-[var(--accent-main)] via-[var(--accent-secondary)] to-[var(--lavender-accent)] transition-all duration-500"
+              />
+              {tourPlaying && (
+                <motion.div
+                  key={`tour-tick-${tourStep}`}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 6.5, ease: 'linear' }}
+                  style={{ originX: isAr ? 1 : 0 }}
+                  className="pointer-events-none absolute inset-0 bg-white/30"
+                />
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Scrollable Workspace Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
         <AnimatePresence mode="wait">
           {tab === 'overview' && (
             <motion.div
@@ -1700,6 +1956,8 @@ export function InteractiveProjectDashboard({
               />
 
               {renderAnalytics()}
+
+              <BeforeAfterCompare projectId={project.id} lang={lang} />
 
               {project.outcome && (
                 <div className="border-t border-[var(--border-subtle)] pt-5">

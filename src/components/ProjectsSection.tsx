@@ -1250,11 +1250,15 @@ export function ProjectDetailModal({
 }) {
   useEffect(() => {
     if (!project) return;
+    document.body.dataset.modalOpen = 'true';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      delete document.body.dataset.modalOpen;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [project, onClose]);
 
   if (!project) return null;

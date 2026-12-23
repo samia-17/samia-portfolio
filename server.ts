@@ -401,15 +401,17 @@ async function startServer() {
 
   app.post('/api/contact', async (req: Request, res: Response) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const clean = (v: unknown, max: number) =>
+      typeof v === 'string' ? sanitizeHeaderLine(v).slice(0, max) : '';
     const senderName = clean(body.name, 120);
     const senderEmail = clean(body.email, 180);
     const senderSubject = clean(body.subject, 200) || `Portfolio inquiry from ${senderName || 'Visitor'}`;
-    const senderMessage = clean(body.message, 4000);
+    const senderMessage =
+      typeof body.message === 'string' ? body.message.replace(/\0/g, '').trim().slice(0, 4000) : '';
 
     const fieldErrors: Record<string, string> = {};
     if (senderName.length < 2) fieldErrors.name = 'Name must be at least 2 characters.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) fieldErrors.email = 'Valid email required.';
+    if (!EMAIL_REGEX.test(senderEmail)) fieldErrors.email = 'Valid email required.';
     if (senderMessage.length < 10) fieldErrors.message = 'Message must be at least 10 characters.';
 
     if (Object.keys(fieldErrors).length > 0) {
@@ -499,7 +501,7 @@ async function startServer() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
